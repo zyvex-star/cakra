@@ -1,0 +1,9 @@
+/target
+/dist
+/npm-out
+/wheels
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+cakra-session-*.md

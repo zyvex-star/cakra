@@ -1,0 +1,21 @@
+# Salin ke ~/.config/cakra/cakra.toml (global) atau ./cakra.toml (per proyek)
+# Provider & API key sebaiknya diatur lewat /connect di dalam Cakra.
+# KEAMANAN: file ini hanya berlaku penuh bila ada di ~/.config/cakra/. Jika ada ./cakra.toml di sebuah proyek,
+# hanya provider/model, timeout, dan tambahan ask/deny yang dipakai (sisanya diabaikan).
+
+[agent]
+provider  = "auto"          # auto = pakai pilihan terakhir / provider yang punya key; atau id: anthropic, openai, gemini, ollama, custom, ...
+model     = ""              # kosong = pakai model terakhir / default provider (hanya berlaku bila provider diisi)
+base_url  = ""              # khusus provider "custom" (endpoint OpenAI-compatible, mis. https://host/v1)
+python    = ""              # kosong = deteksi otomatis (python3 / python / py -3)
+agent_dir = ""              # kosong = agent bawaan yang tertanam di binary (hanya untuk pengembangan)
+
+[shell]
+timeout_secs = 120
+max_output   = 30000
+# Pola: "git status" cocok dengan "git status --short"; "*" = wildcard.
+# Command dipecah per segmen (&&, ||, ;, |) lalu tiap segmen dicek.
+# Urutan: deny > ask > allow. Yang tidak cocok apa pun = ask.
+allow = ["ls", "pwd", "cat", "head", "tail", "grep", "rg", "git status", "git diff", "git log", "cargo check", "cargo test"]
+ask   = ["git commit", "git push", "cargo build", "npm install", "pip install", "rm", "mv", "cp"]
+deny  = ["sudo", "sudo *", "rm -rf /", "rm -rf /*", "mkfs*", "dd if=*", "* | sh", "* | bash"]

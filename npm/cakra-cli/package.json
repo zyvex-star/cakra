@@ -1,0 +1,15 @@
+{
+  "name": "cakra-cli",
+  "version": "0.0.0",
+  "description": "Cakra: AI coding agent for the terminal (Rust TUI + Python agent)",
+  "license": "MIT",
+  "author": "Zyvex",
+  "bin": { "cakra": "bin/cakra.js" },
+  "files": ["bin", "README.md", "LICENSE"],
+  "engines": { "node": ">=16" },
+  "repository": { "type": "git", "url": "git+https://github.com/USERNAME/cakra.git" },
+  "homepage": "https://github.com/USERNAME/cakra",
+  "bugs": { "url": "https://github.com/USERNAME/cakra/issues" },
+  "keywords": ["ai", "cli", "tui", "agent", "llm", "coding", "terminal"],
+  "optionalDependencies": {}
+}

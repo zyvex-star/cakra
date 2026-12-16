@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo build --locked
+      - run: cargo test --locked
+      - name: Smoke test
+        shell: bash
+        run: |
+          ./target/debug/cakra --version
+          ./target/debug/cakra doctor
+
+  python:
+    name: Python ${{ matrix.python }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.9", "3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s agent/tests -v
+
+  packaging:
+    name: Packaging (wheel + npm)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: pip install maturin
+      - run: maturin build --release --out wheels
+      - run: pip install wheels/*.whl && cakra --version
+      - name: npm package dry run
+        run: |
+          mkdir -p dist/bin-x86_64-unknown-linux-musl
+          cp target/release/cakra dist/bin-x86_64-unknown-linux-musl/cakra
+          node scripts/build-npm.mjs --version 0.0.0-ci --artifacts dist --out npm-out
+          cd npm-out/cakra-cli-linux-x64 && npm pack --dry-run
