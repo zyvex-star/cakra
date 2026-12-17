@@ -4,6 +4,7 @@ mod commands;
 mod config;
 mod embedded;
 mod logo;
+mod mentions;
 mod providers;
 mod sessions;
 mod shell;

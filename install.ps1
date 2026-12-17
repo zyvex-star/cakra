@@ -1,11 +1,11 @@
 # Cakra installer untuk Windows (PowerShell 5.1+ / 7+)
-#   irm https://raw.githubusercontent.com/USERNAME/cakra/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/zyvex-star/cakra/main/install.ps1 | iex
 # Opsi (environment variable): CAKRA_VERSION, CAKRA_INSTALL_DIR, CAKRA_REPO, CAKRA_DOWNLOAD_BASE
 $ErrorActionPreference = "Stop"
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 $ProgressPreference = "SilentlyContinue"
 
-$Repo = if ($env:CAKRA_REPO) { $env:CAKRA_REPO } else { "USERNAME/cakra" }
+$Repo = if ($env:CAKRA_REPO) { $env:CAKRA_REPO } else { "zyvex-star/cakra" }
 $Version = if ($env:CAKRA_VERSION) { $env:CAKRA_VERSION } else { "latest" }
 $InstallDir = if ($env:CAKRA_INSTALL_DIR) { $env:CAKRA_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "Programs\cakra" }
 

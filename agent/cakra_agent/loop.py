@@ -1,14 +1,16 @@
 from . import rpc
 from .prompts import build_system
-from .skills import scan
+from .skills import scan, skill_context
 from .tools import tools_for
 
 MAX_STEPS = 30
 
 
-def run_turn(provider, messages: list, text: str, mode: str, cwd: str, skills_env: str) -> None:
+def run_turn(provider, messages: list, text: str, mode: str, cwd: str, skills_env: str, use_skills=None) -> None:
     """Satu giliran: LLM -> (tool call -> Rust -> hasil -> LLM)* -> selesai."""
-    system = build_system(mode, cwd, scan(skills_env), getattr(provider, "name", ""), getattr(provider, "model", ""))  # dibangun ulang tiap giliran: skill baru langsung terbaca
+    skills = scan(skills_env)  # dibangun ulang tiap giliran: skill baru langsung terbaca
+    system = build_system(mode, cwd, skills, getattr(provider, "name", ""), getattr(provider, "model", ""))
+    text = text + skill_context(use_skills or [], skills)  # isi SKILL.md untuk @skill yang disebut pengguna
     tools = tools_for(mode)
     start = len(messages)
     messages.append({"role": "user", "content": text})

@@ -35,7 +35,15 @@ def main() -> None:
             rpc.send({"jsonrpc": "2.0", "id": msg.get("id"), "result": res})
         elif method == "session.send":
             try:
-                run_turn(provider, messages, params.get("text", ""), params.get("mode", "build"), cwd, skills_env)
+                run_turn(
+                    provider,
+                    messages,
+                    params.get("text", ""),
+                    params.get("mode", "build"),
+                    cwd,
+                    skills_env,
+                    params.get("skills") or [],
+                )
             except EOFError:
                 break
         elif method == "session.restore":

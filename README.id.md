@@ -10,11 +10,11 @@ OpenRouter, Ollama, dan banyak lagi.
 
 | Platform | Perintah |
 |---|---|
-| Linux / macOS / Termux | `curl -fsSL https://raw.githubusercontent.com/USERNAME/cakra/main/install.sh \| sh` |
-| Windows (PowerShell) | `irm https://raw.githubusercontent.com/USERNAME/cakra/main/install.ps1 \| iex` |
+| Linux / macOS / Termux | `curl -fsSL https://raw.githubusercontent.com/zyvex-star/cakra/main/install.sh \| sh` |
+| Windows (PowerShell) | `irm https://raw.githubusercontent.com/zyvex-star/cakra/main/install.ps1 \| iex` |
 | npm | `npm install -g cakra-cli` |
 | pip / pipx / uv | `pipx install cakra-cli` |
-| Dari source | `cargo install --git https://github.com/USERNAME/cakra` |
+| Dari source | `cargo install --git https://github.com/zyvex-star/cakra` |
 
 Semuanya memasang satu perintah: **`cakra`**. Butuh **Python 3.9+** di `PATH` (agent hanya memakai stdlib, tidak perlu
 `pip install`) dan `git` bila ingin memasang skill dari URL. Jalankan `cakra doctor` untuk memeriksa instalasi.
@@ -37,6 +37,8 @@ Ketik `/connect`, pilih provider, tempel API key, pilih model, lalu mulai. Key j
 - 25 provider; `/models` mengambil daftar model langsung dari API provider.
 - Sesi otomatis tersimpan: `cakra -c` (terakhir di folder ini), `cakra -s <id>`, `/sessions`. Saat keluar tampil
   ringkasan + cara melanjutkan.
+- **`@skill`**: ketik `@` untuk daftar skill (bisa di-scroll & difilter), Tab/Enter menyisipkan; isi `SKILL.md` ikut
+  terkirim bersama pesan itu, mis. `buatkan landing page pakai @ui-ux-pro-max`.
 - Skill dari URL git/GitHub, `owner/repo[/subfolder]`, atau folder lokal: `cakra skill install <sumber> [--list] [--skill nama]`.
 - Shell aman: timeout, kill pohon proses, streaming, env bersih, policy allow/ask/deny per segmen.
 

@@ -37,7 +37,8 @@ Mode: BUILD. You may modify files and run commands (subject to user approval).
 
 SKILLS = """
 Available skills (instruction packs). When a task matches a skill's description, first
-`read` its SKILL.md and follow it:
+`read` its SKILL.md and follow it. (If the user typed @skill-name, that skill's SKILL.md is already
+included in their message.)
 {items}
 """
 

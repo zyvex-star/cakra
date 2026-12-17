@@ -13,7 +13,7 @@ const opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1
 const version = opt("version");
 const artifacts = path.resolve(opt("artifacts", "dist"));
 const out = path.resolve(opt("out", "npm-out"));
-const strict = args.includes("--strict");
+const strict = args.includes("--strict"); // tanpa flag / dengan --partial: platform tanpa binary dilewati
 if (!version || !/^\d+\.\d+\.\d+([-+].+)?$/.test(version)) {
   console.error("gunakan --version X.Y.Z");
   process.exit(1);

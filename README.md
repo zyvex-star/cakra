@@ -13,11 +13,11 @@ and support for Anthropic, OpenAI, Gemini, OpenRouter, Ollama and many more.
 
 | Platform | Command |
 |---|---|
-| Linux / macOS / Termux | `curl -fsSL https://raw.githubusercontent.com/USERNAME/cakra/main/install.sh \| sh` |
-| Windows (PowerShell) | `irm https://raw.githubusercontent.com/USERNAME/cakra/main/install.ps1 \| iex` |
+| Linux / macOS / Termux | `curl -fsSL https://raw.githubusercontent.com/zyvex-star/cakra/main/install.sh \| sh` |
+| Windows (PowerShell) | `irm https://raw.githubusercontent.com/zyvex-star/cakra/main/install.ps1 \| iex` |
 | npm | `npm install -g cakra-cli` |
 | pip / pipx / uv | `pipx install cakra-cli` (or `pip install cakra-cli`, `uv tool install cakra-cli`) |
-| From source | `cargo install --git https://github.com/USERNAME/cakra` |
+| From source | `cargo install --git https://github.com/zyvex-star/cakra` |
 
 All of them install one command: **`cakra`**. Requirements: **Python 3.9+** on your `PATH` (the agent loop uses only
 the standard library, no `pip install` needed) and `git` if you want to install skills from URLs.
@@ -31,8 +31,9 @@ Run `cakra doctor` to verify your setup.
 - **Windows 10/11**: use Windows Terminal. Shell commands run in PowerShell (`pwsh` if installed, otherwise Windows
   PowerShell). Config lives in `%USERPROFILE%\.config\cakra`.
 - **Termux (Android)**: `pkg install python git`, then the curl installer (static aarch64 binary) or
-  `pkg install rust && cargo install --git https://github.com/USERNAME/cakra`.
+  `pkg install rust && cargo install --git https://github.com/zyvex-star/cakra`.
 - Pin a version: `CAKRA_VERSION=0.1.0 sh install.sh` / `$env:CAKRA_VERSION="0.1.0"`.
+- If no prebuilt binary exists for your platform, `install.sh` builds from source when `cargo` is installed.
 </details>
 
 ## Quick start
@@ -56,7 +57,8 @@ environment variables such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
   `/models` lists models live from the provider's API.
 - **Sessions**: saved automatically. `cakra -c` continues the last session in this folder, `cakra -s <id>` a specific
   one, `/sessions` picks from a list. On exit Cakra prints the session and how to continue it.
-- **Skills**: install from any git/GitHub URL, `owner/repo[/subfolder]` or a local folder (see below).
+- **Skills**: install from any git/GitHub URL, `owner/repo[/subfolder]` or a local folder, then load one into a
+  message by typing `@` and picking it from the list (see below).
 - **Shell safety**: timeout, whole-process-tree kill, live output streaming, output truncation, scrubbed environment
   (API keys never leak into commands), allow/ask/deny policy evaluated per command segment (`&&`, `;`, `|`).
 
@@ -70,6 +72,7 @@ environment variables such as `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`.
 | `/theme` | cakra, ocean, emerald, rose, violet, mono |
 | `/skills` · `/skill install <source>` · `/skill remove <name>` | manage skills |
 | `/init` · `/export` · `/status` · `/help` · `/quit` | AGENTS.md, export transcript, info, help, exit |
+| `@skill` | type `@` for a scrollable list of installed skills; Tab/Enter inserts `@name` |
 | `!command` | run a shell command directly (still subject to the deny list) |
 
 CLI: `cakra [-c | -s <id>]`, `cakra session list|delete`, `cakra skill list|install|remove`, `cakra doctor`.
@@ -85,6 +88,11 @@ cakra skill install owner/repo --skill name        # only some skills
 cakra skill install https://github.com/o/r/tree/main/path/to/skill
 cakra skill install ./my-skill --list              # preview, don't install
 ```
+**Using a skill:** type `@` anywhere in your message. A list of installed skills appears (↑↓ / PgUp / PgDn / mouse
+wheel to scroll, keep typing to filter, Tab or Enter to insert). Mentioned skills are highlighted, and their full
+`SKILL.md` is attached to that message, e.g. `build a landing page with @ui-ux-pro-max`. Skills you don't mention are
+only advertised by name and description.
+
 Discovery is recursive (hidden folders such as `.claude/skills/` included). Installed to `~/.config/cakra/skills/` or
 `./.cakra/skills/` (per project). Skills influence the agent: install only from sources you trust. Private repos are
 not supported (Cakra does not log in to GitHub).

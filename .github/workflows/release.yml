@@ -5,6 +5,18 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  # Jalankan manual (Actions -> Release -> Run workflow, pilih TAG di "Use workflow from").
+  # allow_partial: tetap rilis walau sebagian build (mis. macOS) gagal; platform yang gagal dilewati.
+  workflow_dispatch:
+    inputs:
+      allow_partial:
+        description: "Rilis walau ada build yang gagal (platform itu dilewati)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -31,14 +43,15 @@ jobs:
   build:
     needs: check
     name: Build ${{ matrix.target }}
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, musl: true }
           - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, musl: true }
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          - { os: macos-latest, target: x86_64-apple-darwin }
+          - { os: macos-14, target: aarch64-apple-darwin }
+          - { os: macos-14, target: x86_64-apple-darwin }
           - { os: windows-latest, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.os }}
     steps:
@@ -77,6 +90,8 @@ jobs:
 
   release:
     needs: [check, build]
+    # semua build sukses, atau (manual) allow_partial dengan build yang tersisa
+    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.build.result == 'success' || inputs.allow_partial) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -94,6 +109,7 @@ jobs:
 
   npm:
     needs: [check, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -105,7 +121,7 @@ jobs:
         with:
           pattern: bin-*
           path: dist
-      - run: node scripts/build-npm.mjs --version "${{ needs.check.outputs.version }}" --artifacts dist --out npm-out --strict
+      - run: node scripts/build-npm.mjs --version "${{ needs.check.outputs.version }}" --artifacts dist --out npm-out ${{ inputs.allow_partial && '--partial' || '--strict' }}
       - name: Publish (paket platform dulu, paket utama terakhir)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -117,14 +133,15 @@ jobs:
   pypi-wheels:
     needs: check
     name: Wheel ${{ matrix.target }}
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, target: x86_64, manylinux: auto }
           - { os: ubuntu-24.04-arm, target: aarch64, manylinux: auto }
-          - { os: macos-latest, target: x86_64 }
-          - { os: macos-latest, target: aarch64 }
+          - { os: macos-14, target: x86_64 }
+          - { os: macos-14, target: aarch64 }
           - { os: windows-latest, target: x64 }
     runs-on: ${{ matrix.os }}
     steps:
@@ -155,6 +172,7 @@ jobs:
 
   pypi:
     needs: [release, pypi-wheels, pypi-sdist]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.pypi-sdist.result == 'success' && (needs.pypi-wheels.result == 'success' || inputs.allow_partial) }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

@@ -47,3 +47,33 @@ def scan(dirs_env: str) -> list:
             seen.add(name)
             skills.append({"name": name, "description": meta.get("description", ""), "path": md})
     return skills
+
+
+MAX_SKILL_CHARS = 60000
+MAX_TOTAL_CHARS = 150000
+
+
+def skill_context(names: list, skills: list) -> str:
+    """Isi SKILL.md untuk skill yang disebut pengguna lewat @nama (ditambahkan ke pesan)."""
+    by_name = {s["name"].lower(): s for s in skills}
+    blocks, total = [], 0
+    for n in names:
+        s = by_name.get(str(n).lower())
+        if not s:
+            continue
+        try:
+            with open(s["path"], encoding="utf-8") as f:
+                body = f.read()[:MAX_SKILL_CHARS]
+        except OSError:
+            continue
+        total += len(body)
+        if total > MAX_TOTAL_CHARS:
+            break
+        blocks.append(f'<skill name="{s["name"]}" dir="{os.path.dirname(s["path"])}">\n{body}\n</skill>')
+    if not blocks:
+        return ""
+    return (
+        "\n\n---\nPengguna memuat skill berikut secara eksplisit dengan @. Ikuti instruksinya untuk tugas ini. "
+        "Path relatif di dalam skill (script, data, referensi) merujuk ke folder `dir` masing-masing.\n\n"
+        + "\n\n".join(blocks)
+    )

@@ -7,9 +7,9 @@
   "bin": { "cakra": "bin/cakra.js" },
   "files": ["bin", "README.md", "LICENSE"],
   "engines": { "node": ">=16" },
-  "repository": { "type": "git", "url": "git+https://github.com/USERNAME/cakra.git" },
-  "homepage": "https://github.com/USERNAME/cakra",
-  "bugs": { "url": "https://github.com/USERNAME/cakra/issues" },
+  "repository": { "type": "git", "url": "git+https://github.com/zyvex-star/cakra.git" },
+  "homepage": "https://github.com/zyvex-star/cakra",
+  "bugs": { "url": "https://github.com/zyvex-star/cakra/issues" },
   "keywords": ["ai", "cli", "tui", "agent", "llm", "coding", "terminal"],
   "optionalDependencies": {}
 }

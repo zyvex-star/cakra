@@ -9,6 +9,7 @@ use std::{
 };
 use tokio::process::Command;
 
+#[derive(Clone)]
 pub struct Skill {
     pub name: String,
     pub description: String,

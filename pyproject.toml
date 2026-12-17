@@ -24,9 +24,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/USERNAME/cakra"
-Issues = "https://github.com/USERNAME/cakra/issues"
-Changelog = "https://github.com/USERNAME/cakra/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/zyvex-star/cakra"
+Issues = "https://github.com/zyvex-star/cakra/issues"
+Changelog = "https://github.com/zyvex-star/cakra/blob/main/CHANGELOG.md"
 
 [tool.maturin]
 bindings = "bin"

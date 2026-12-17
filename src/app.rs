@@ -1,3 +1,4 @@
+use crate::mentions;
 use crate::{
     agent::{self, AgentHandle},
     commands::{self, Cmd},
@@ -131,7 +132,10 @@ pub struct App {
     pub keyinput: Option<KeyInput>,
     pub slash_sel: usize,
     pub slash_top: usize,
-    pub skill_names: Vec<String>,
+    pub skills: Vec<skills::Skill>,
+    pub mention_sel: usize,
+    pub mention_top: usize,
+    mention_off: bool,
     pub tool_calls: usize,
     pub session_id: String,
     pub session_title: String,
@@ -189,7 +193,7 @@ impl App {
             None => (sessions::new_id(), String::new(), sessions::now(), vec![], vec![], Mode::Build),
         };
         let theme = THEMES.iter().position(|t| t.name == state.theme).unwrap_or(0);
-        let skill_names = skills::list(&cwd).into_iter().map(|s| s.name).collect();
+        let skills_list = skills::list(&cwd);
         Self {
             cfg,
             cwd,
@@ -217,7 +221,10 @@ impl App {
             keyinput: None,
             slash_sel: 0,
             slash_top: 0,
-            skill_names,
+            skills: skills_list,
+            mention_sel: 0,
+            mention_top: 0,
+            mention_off: false,
             tool_calls: 0,
             session_id,
             session_title,
@@ -248,6 +255,48 @@ impl App {
         } else {
             vec![]
         }
+    }
+
+    fn mention_active(&self) -> bool {
+        !self.mention_off
+            && !self.input.starts_with('/')
+            && !self.input.starts_with('!')
+            && self.picker.is_none()
+            && self.keyinput.is_none()
+            && self.pending.is_none()
+    }
+
+    /// Skill yang cocok dengan token `@...` di kiri kursor (kosong bila tidak sedang mengetik mention).
+    pub fn mention_matches(&self) -> Vec<skills::Skill> {
+        if !self.mention_active() {
+            return vec![];
+        }
+        match mentions::active_token(&self.input, self.cursor) {
+            Some((_, _, q)) => mentions::rank(&q, &self.skills).into_iter().cloned().collect(),
+            None => vec![],
+        }
+    }
+
+    /// Sedang mengetik `@` tetapi belum ada skill terpasang.
+    pub fn mention_hint(&self) -> bool {
+        self.skills.is_empty() && self.mention_active() && mentions::active_token(&self.input, self.cursor).is_some()
+    }
+
+    fn insert_mention(&mut self, name: &str) {
+        let Some((s, e, _)) = mentions::active_token(&self.input, self.cursor) else { return };
+        let chars: Vec<char> = self.input.chars().collect();
+        let mut out: String = chars[..s].iter().collect();
+        out.push('@');
+        out.push_str(name);
+        let tail: String = chars[e..].iter().collect();
+        if !tail.starts_with(char::is_whitespace) {
+            out.push(' ');
+        }
+        self.cursor = out.chars().count();
+        out.push_str(&tail);
+        self.input = out;
+        self.mention_sel = 0;
+        self.mention_top = 0;
     }
 
     fn send_agent(&self, v: Value) -> bool {
@@ -474,7 +523,7 @@ impl App {
                 self.respond(rpc_id, result);
             }
             AppEvent::Note(n) => {
-                self.skill_names = skills::list(&self.cwd).into_iter().map(|s| s.name).collect();
+                self.skills = skills::list(&self.cwd);
                 if n.starts_with("gagal") {
                     self.err(n);
                 } else {
@@ -678,6 +727,9 @@ impl App {
         } else if !self.slash_matches().is_empty() {
             let n = self.slash_matches().len();
             self.slash_sel = if up { self.slash_sel.saturating_sub(2) } else { (self.slash_sel + 2).min(n - 1) };
+        } else if !self.mention_matches().is_empty() {
+            let n = self.mention_matches().len();
+            self.mention_sel = if up { self.mention_sel.saturating_sub(2) } else { (self.mention_sel + 2).min(n - 1) };
         } else if up {
             self.scroll += 3;
         } else {
@@ -709,6 +761,8 @@ impl App {
         self.input.insert(b, c);
         self.cursor += 1;
         self.slash_sel = 0;
+        self.mention_sel = 0;
+        self.mention_off = false;
         self.slash_top = 0;
     }
 
@@ -772,6 +826,22 @@ impl App {
                 _ => {}
             }
         }
+        let mm = self.mention_matches();
+        if !mm.is_empty() {
+            let sel = self.mention_sel.min(mm.len() - 1);
+            match k.code {
+                KeyCode::Up => return self.mention_sel = sel.saturating_sub(1),
+                KeyCode::Down => return self.mention_sel = (sel + 1).min(mm.len() - 1),
+                KeyCode::PageUp => return self.mention_sel = sel.saturating_sub(5),
+                KeyCode::PageDown => return self.mention_sel = (sel + 5).min(mm.len() - 1),
+                KeyCode::Tab | KeyCode::Enter => {
+                    let name = mm[sel].name.clone();
+                    return self.insert_mention(&name);
+                }
+                KeyCode::Esc => return self.mention_off = true,
+                _ => {}
+            }
+        }
         match k.code {
             KeyCode::Esc => match &self.running_cancel {
                 Some(c) => c.notify_one(),
@@ -788,6 +858,8 @@ impl App {
                     self.input.remove(b);
                     self.cursor -= 1;
                     self.slash_sel = 0;
+                    self.mention_sel = 0;
+                    self.mention_off = false;
                 }
             }
             KeyCode::Delete => {
@@ -795,6 +867,8 @@ impl App {
                     let b = self.byte_idx(self.cursor);
                     self.input.remove(b);
                     self.slash_sel = 0;
+                    self.mention_sel = 0;
+                    self.mention_off = false;
                 }
             }
             KeyCode::Left => self.cursor = self.cursor.saturating_sub(1),
@@ -947,10 +1021,11 @@ impl App {
         if let Some(cmd) = text.strip_prefix('!') {
             return self.direct_shell(cmd.trim().to_string());
         }
-        self.send_prompt(text);
+        let used = mentions::extract(&text, &self.skills);
+        self.send_prompt(text, used);
     }
 
-    fn send_prompt(&mut self, text: String) {
+    fn send_prompt(&mut self, text: String, skills: Vec<String>) {
         if self.busy {
             return self.sys("agent masih bekerja, tunggu sebentar…");
         }
@@ -962,7 +1037,12 @@ impl App {
         }
         self.entries.push(Entry::User(text.clone()));
         let mode = if self.mode == Mode::Plan { "plan" } else { "build" };
-        if self.send_agent(json!({"jsonrpc":"2.0","method":"session.send","params":{"text":text,"mode":mode}})) {
+        if !skills.is_empty() {
+            self.sys(format!("skill dimuat: {}", skills.join(", ")));
+        }
+        if self.send_agent(
+            json!({"jsonrpc":"2.0","method":"session.send","params":{"text":text,"mode":mode,"skills":skills}}),
+        ) {
             self.busy = true;
         } else {
             self.err("agent tidak berjalan");
@@ -1020,7 +1100,7 @@ impl App {
             }
             ["skill", "remove", name] => match skills::remove(name, &self.cwd) {
                 Ok(()) => {
-                    self.skill_names = skills::list(&self.cwd).into_iter().map(|s| s.name).collect();
+                    self.skills = skills::list(&self.cwd);
                     self.sys(format!("skill dihapus: {name}"))
                 }
                 Err(e) => self.err(format!("gagal: {e}")),
@@ -1057,7 +1137,7 @@ impl App {
                  /skill install <sumber>        /init     buat AGENTS.md\n\
                  /export   simpan percakapan    /quit     keluar\n\
                  \n\
-                 !<perintah>  jalankan shell langsung\n\
+                 @<skill>  muat skill ke pesan (ketik @ untuk daftar)\n                 !<perintah>  jalankan shell langsung\n\
                  Tab mode · Esc batal command · PgUp/PgDn atau mouse wheel gulir\n\
                  y/a/n jawab izin · Ctrl+C keluar",
             ),
@@ -1098,6 +1178,7 @@ impl App {
                     "Analisis proyek ini (struktur, bahasa, perintah build/test, konvensi kode) lalu buat atau \
                      perbarui file AGENTS.md di root proyek berisi ringkasan singkat dan instruksi untuk agent."
                         .into(),
+                    vec![],
                 );
             }
             "export" => self.export(),
@@ -1110,7 +1191,7 @@ impl App {
                     if self.model.is_empty() { "-" } else { &self.model },
                     if self.mode == Mode::Plan { "PLAN" } else { "BUILD" },
                     self.cwd.display(),
-                    self.skill_names.len(),
+                    self.skills.len(),
                     self.theme().name
                 );
                 self.sys(t);

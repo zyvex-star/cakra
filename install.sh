@@ -1,14 +1,14 @@
 #!/bin/sh
 # Cakra installer (Linux, macOS, Termux)
-#   curl -fsSL https://raw.githubusercontent.com/USERNAME/cakra/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/zyvex-star/cakra/main/install.sh | sh
 # Opsi lewat environment variable:
 #   CAKRA_VERSION=0.1.0       versi tertentu (default: terbaru)
 #   CAKRA_INSTALL_DIR=...     folder tujuan (default: ~/.local/bin)
-#   CAKRA_REPO=owner/repo     repo GitHub (default: USERNAME/cakra)
+#   CAKRA_REPO=owner/repo     repo GitHub (default: zyvex-star/cakra)
 #   CAKRA_DOWNLOAD_BASE=URL   mirror/uji lokal (berisi arsip + SHA256SUMS)
 set -eu
 
-REPO="${CAKRA_REPO:-USERNAME/cakra}"
+REPO="${CAKRA_REPO:-zyvex-star/cakra}"
 VERSION="${CAKRA_VERSION:-latest}"
 INSTALL_DIR="${CAKRA_INSTALL_DIR:-$HOME/.local/bin}"
 
@@ -62,33 +62,50 @@ download() { # url dest
 tmp="$(mktemp -d 2>/dev/null || mktemp -d -t cakra)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
-say "› mengunduh $asset ($VERSION)"
-download "$base/$asset" "$tmp/$asset" || err "gagal mengunduh $base/$asset (cek versi/koneksi, atau lihat daftar rilis di https://github.com/$REPO/releases)"
+# Unduh + verifikasi + ekstrak binary siap pakai. Return 1 bila aset tidak ada.
+fetch_prebuilt() {
+  say "› mengunduh $asset ($VERSION)"
+  download "$base/$asset" "$tmp/$asset" || return 1
 
-# verifikasi checksum
-if download "$base/SHA256SUMS" "$tmp/SHA256SUMS" 2>/dev/null; then
-  want="$(grep " $asset\$" "$tmp/SHA256SUMS" | awk '{print $1}' | head -n 1)"
-  if [ -z "$want" ]; then
-    err "checksum untuk $asset tidak ada di SHA256SUMS"
-  fi
-  if have sha256sum; then
-    got="$(sha256sum "$tmp/$asset" | awk '{print $1}')"
-  elif have shasum; then
-    got="$(shasum -a 256 "$tmp/$asset" | awk '{print $1}')"
+  if download "$base/SHA256SUMS" "$tmp/SHA256SUMS" 2>/dev/null; then
+    want="$(grep " $asset\$" "$tmp/SHA256SUMS" | awk '{print $1}' | head -n 1)"
+    [ -n "$want" ] || err "checksum untuk $asset tidak ada di SHA256SUMS"
+    if have sha256sum; then
+      got="$(sha256sum "$tmp/$asset" | awk '{print $1}')"
+    elif have shasum; then
+      got="$(shasum -a 256 "$tmp/$asset" | awk '{print $1}')"
+    else
+      got=""
+      say "! sha256sum/shasum tidak ada, verifikasi dilewati"
+    fi
+    if [ -n "$got" ] && [ "$got" != "$want" ]; then
+      err "checksum tidak cocok (diharapkan $want, didapat $got)"
+    fi
+    if [ -n "$got" ]; then say "✓ checksum cocok"; fi
   else
-    got=""
-    say "! sha256sum/shasum tidak ada, verifikasi dilewati"
+    say "! SHA256SUMS tidak tersedia, verifikasi dilewati"
   fi
-  if [ -n "$got" ] && [ "$got" != "$want" ]; then
-    err "checksum tidak cocok (diharapkan $want, didapat $got)"
-  fi
-  [ -n "$got" ] && say "✓ checksum cocok"
-else
-  say "! SHA256SUMS tidak tersedia, verifikasi dilewati"
+
+  tar -xzf "$tmp/$asset" -C "$tmp"
+  [ -f "$tmp/cakra" ] || err "arsip tidak berisi binary 'cakra'"
+}
+
+# Cadangan: bangun dari source (butuh Rust/cargo). Hasil: $tmp/cakra
+build_from_source() {
+  have cargo || return 1
+  say "! binary siap pakai untuk $target tidak ada di rilis; membangun dari source (beberapa menit)…"
+  if [ "$VERSION" = "latest" ]; then ref=""; else ref="--tag v${VERSION#v}"; fi
+  # shellcheck disable=SC2086
+  cargo install --locked --git "https://github.com/$REPO" $ref --root "$tmp/cargo" cakra || return 1
+  cp "$tmp/cargo/bin/cakra" "$tmp/cakra"
+}
+
+if ! fetch_prebuilt; then
+  build_from_source || err "gagal mengunduh $base/$asset
+  Cek versi/koneksi, atau lihat rilis: https://github.com/$REPO/releases
+  Alternatif:  npm install -g cakra-cli   |   pipx install cakra-cli   |   pasang Rust lalu jalankan installer ini lagi"
 fi
 
-tar -xzf "$tmp/$asset" -C "$tmp"
-[ -f "$tmp/cakra" ] || err "arsip tidak berisi binary 'cakra'"
 mkdir -p "$INSTALL_DIR"
 if have install; then
   install -m 755 "$tmp/cakra" "$INSTALL_DIR/cakra"

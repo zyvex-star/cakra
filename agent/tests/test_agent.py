@@ -3,6 +3,7 @@ Jalankan dari root repo:  python -m unittest discover -s agent/tests -v
 """
 import json
 import os
+import tempfile
 import subprocess
 import sys
 import threading
@@ -46,6 +47,8 @@ class Fake(BaseHTTPRequestHandler):
             elif "siapa" in text:
                 sysm = body["messages"][0]["content"]
                 msg = {"role": "assistant", "content": f"zyvex={'Zyvex' in sysm} indonesia={'Indonesia' in sysm}"}
+            elif "SKILL-BODY-MARKER" in text:
+                msg = {"role": "assistant", "content": "skill-injected"}
             else:
                 msg = {"role": "assistant", "content": "unicode ✓ é 漢"}
             self._send({"choices": [{"message": msg}]})
@@ -63,8 +66,8 @@ class Fake(BaseHTTPRequestHandler):
 
 
 class Agent:
-    def __init__(self):
-        env = dict(os.environ, PYTHONPATH=AGENT_DIR, CAKRA_CWD=os.getcwd(), PYTHONUTF8="1")
+    def __init__(self, skills_dir=""):
+        env = dict(os.environ, PYTHONPATH=AGENT_DIR, CAKRA_CWD=os.getcwd(), PYTHONUTF8="1", CAKRA_SKILLS_DIRS=skills_dir)
         self.p = subprocess.Popen(
             [sys.executable, "-u", "-m", "cakra_agent"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env, encoding="utf-8",
@@ -77,9 +80,9 @@ class Agent:
     def recv(self):
         return json.loads(self.p.stdout.readline())
 
-    def turn(self, text, tool_output="hasil-tool"):
+    def turn(self, text, tool_output="hasil-tool", skills=None):
         """Kirim pesan, balas tool.call dengan tool_output; kembalikan (teks, tool_calls, history)."""
-        self.send({"method": "session.send", "params": {"text": text, "mode": "build"}})
+        self.send({"method": "session.send", "params": {"text": text, "mode": "build", "skills": skills or []}})
         out, calls, hist = "", [], None
         while True:
             m = self.recv()
@@ -112,8 +115,8 @@ class AgentTests(unittest.TestCase):
         cls.srv.shutdown()
         cls.srv.server_close()
 
-    def agent(self, kind="openai", base=None, model="fake-1", key="k"):
-        a = Agent()
+    def agent(self, kind="openai", base=None, model="fake-1", key="k", skills_dir=""):
+        a = Agent(skills_dir)
         self.addCleanup(a.close)
         base = base or f"http://127.0.0.1:{self.port}" + ("/v1" if kind == "openai" else "")
         a.send({"method": "provider.set", "params": {"id": "t", "kind": kind, "base_url": base, "api_key": key, "model": model}})
@@ -150,6 +153,22 @@ class AgentTests(unittest.TestCase):
     def test_identity_in_system_prompt(self):
         out, _, _ = self.agent().turn("siapa pencipta mu")
         self.assertEqual(out, "zyvex=True indonesia=True")
+
+    def test_at_skill_injects_skill_body_only_when_mentioned(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "demo"))
+            with open(os.path.join(d, "demo", "SKILL.md"), "w", encoding="utf-8") as f:
+                f.write("---\nname: demo\ndescription: skill uji\n---\nSKILL-BODY-MARKER\n")
+            a = self.agent(skills_dir=d)
+            out, _, hist = a.turn("kerjakan tugas @demo", skills=["demo"])
+            self.assertEqual(out, "skill-injected")
+            self.assertIn("SKILL-BODY-MARKER", hist[0]["content"])
+            self.assertIn('<skill name="demo"', hist[0]["content"])
+            out2, _, hist2 = a.turn("tanpa mention")  # tidak disuntik
+            self.assertNotEqual(out2, "skill-injected")
+            self.assertNotIn("SKILL-BODY-MARKER", hist2[-2]["content"])
+            out3, _, _ = a.turn("skill tidak ada", skills=["tidak-ada"])  # nama asing diabaikan, tidak error
+            self.assertNotIn("ERR:", out3)
 
     def test_unicode_roundtrip(self):
         out, _, _ = self.agent().turn("halo")

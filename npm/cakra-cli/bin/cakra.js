@@ -16,7 +16,7 @@ const PLATFORMS = {
 const key = `${process.platform}-${process.arch}`;
 const pkg = PLATFORMS[key];
 if (!pkg) {
-  console.error(`cakra: platform ${key} belum didukung. Lihat https://github.com/USERNAME/cakra#install`);
+  console.error(`cakra: platform ${key} belum didukung. Lihat https://github.com/zyvex-star/cakra#install`);
   process.exit(1);
 }
 
@@ -29,7 +29,7 @@ try {
     `cakra: paket binary '${pkg}' tidak terpasang.\n` +
       "Biasanya karena npm dijalankan dengan --omit=optional / --no-optional. Pasang ulang:\n" +
       "  npm install -g cakra-cli\n" +
-      "atau pakai installer lain: https://github.com/USERNAME/cakra#install"
+      "atau pakai installer lain: https://github.com/zyvex-star/cakra#install"
   );
   process.exit(1);
 }

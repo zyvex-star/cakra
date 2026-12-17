@@ -1,6 +1,7 @@
 use crate::{
     app::{App, Entry, KeyInput, Mode, Pending, Picker},
-    logo,
+    logo, mentions,
+    skills::Skill,
 };
 use ratatui::{
     prelude::*,
@@ -92,16 +93,35 @@ fn md_push(out: &mut Vec<Line<'static>>, text: &str, w: usize, accent: Color) {
     }
 }
 
-fn push_entry(out: &mut Vec<Line<'static>>, e: &Entry, w: usize, accent: Color) {
+/// Pecah teks menjadi span; token `@skill` yang valid diberi warna aksen.
+fn highlight(text: &str, skills: &[Skill], base: Style, accent: Color) -> Vec<Span<'static>> {
+    let mut runs: Vec<(String, bool)> = vec![];
+    for ch in text.chars() {
+        let ws = ch.is_whitespace();
+        match runs.last_mut() {
+            Some((s, w)) if *w == ws => s.push(ch),
+            _ => runs.push((ch.to_string(), ws)),
+        }
+    }
+    runs.into_iter()
+        .map(|(s, ws)| {
+            let st = if !ws && mentions::skill_of(&s, skills).is_some() { base.fg(accent).bold() } else { base };
+            Span::styled(s, st)
+        })
+        .collect()
+}
+
+fn push_entry(out: &mut Vec<Line<'static>>, e: &Entry, w: usize, accent: Color, skills: &[Skill]) {
     match e {
         Entry::User(t) => {
             let tw = w.saturating_sub(3);
             out.push(Line::from(Span::styled(" ".repeat(w), Style::new().bg(PANEL))));
             for l in wrap(t, tw) {
-                out.push(Line::from(vec![
-                    Span::styled("┃ ", Style::new().fg(accent).bg(PANEL)),
-                    Span::styled(format!("{:<width$} ", l, width = tw), Style::new().fg(Color::White).bg(PANEL)),
-                ]));
+                let pad = tw.saturating_sub(l.chars().count()) + 1;
+                let mut spans = vec![Span::styled("┃ ", Style::new().fg(accent).bg(PANEL))];
+                spans.extend(highlight(&l, skills, Style::new().fg(Color::White).bg(PANEL), accent));
+                spans.push(Span::styled(" ".repeat(pad), Style::new().bg(PANEL)));
+                out.push(Line::from(spans));
             }
             out.push(Line::from(Span::styled(" ".repeat(w), Style::new().bg(PANEL))));
         }
@@ -154,7 +174,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let area = f.area();
     let home = app.is_home();
     let input = if home { draw_home(f, app, area) } else { draw_chat_screen(f, app, area) };
-    draw_slash(f, app, input, home, area);
+    draw_popups(f, app, input, home, area);
     let accent = app.accent();
     if let Some(p) = app.picker.as_mut() {
         draw_picker(f, p, accent);
@@ -213,6 +233,8 @@ fn draw_home(f: &mut Frame, app: &mut App, area: Rect) -> Rect {
         Span::styled(" mode   ", dim()),
         Span::styled("/", Style::new().fg(accent)),
         Span::styled(" perintah   ", dim()),
+        Span::styled("@", Style::new().fg(accent)),
+        Span::styled(" skill   ", dim()),
         Span::styled("ctrl+c", Style::new().fg(accent)),
         Span::styled(" keluar", dim()),
     ]);
@@ -270,7 +292,7 @@ fn draw_messages(f: &mut Frame, app: &mut App, area: Rect, accent: Color) {
     let h = area.height as usize;
     let mut lines: Vec<Line<'static>> = vec![];
     for e in &app.entries {
-        push_entry(&mut lines, e, w, accent);
+        push_entry(&mut lines, e, w, accent, &app.skills);
         lines.push(Line::raw(""));
     }
     if app.running_cancel.is_some() {
@@ -318,13 +340,12 @@ fn draw_input_box(f: &mut Frame, app: &App, rect: Rect, accent: Color) {
     let chars: Vec<char> = app.input.chars().collect();
     let start = (app.cursor + prefix.len()).saturating_sub(avail.saturating_sub(1));
     let line = if app.input.is_empty() {
-        Line::from(Span::styled("Ketik pesan…  \"/\" untuk perintah, \"!\" untuk shell", dim()))
+        Line::from(Span::styled("Ketik pesan…  \"/\" perintah · \"@\" skill · \"!\" shell", dim()))
     } else {
         let shown: String = chars.iter().skip(start).take(avail.saturating_sub(prefix.len())).collect();
-        Line::from(vec![
-            Span::styled(prefix, Style::new().fg(accent).bold()),
-            Span::styled(shown, Style::new().fg(Color::White)),
-        ])
+        let mut spans = vec![Span::styled(prefix, Style::new().fg(accent).bold())];
+        spans.extend(highlight(&shown, &app.skills, Style::new().fg(Color::White), accent));
+        Line::from(spans)
     };
     f.render_widget(Paragraph::new(line), text_row);
 
@@ -396,68 +417,128 @@ fn draw_sidebar(f: &mut Frame, app: &App, area: Rect, accent: Color) {
         l.push(Line::from(Span::styled(c, dim())));
     }
     l.push(Line::raw(""));
-    l.push(sec(&format!("Skill ({})", app.skill_names.len())));
-    for n in app.skill_names.iter().take(8) {
+    l.push(sec(&format!("Skill ({})", app.skills.len())));
+    for n in app.skills.iter().take(8) {
         l.push(Line::from(Span::styled(
-            format!("• {}", n.chars().take(w.saturating_sub(2)).collect::<String>()),
+            format!("• {}", n.name.chars().take(w.saturating_sub(2)).collect::<String>()),
             dim(),
         )));
     }
     f.render_widget(Paragraph::new(l), inner);
 }
 
-// ---------- palette "/" ----------
-fn draw_slash(f: &mut Frame, app: &mut App, input: Rect, home: bool, area: Rect) {
-    let ms = app.slash_matches();
-    if ms.is_empty() {
-        return;
-    }
-    let accent = app.accent();
-    let total = ms.len();
-    let avail = if home { area.bottom().saturating_sub(input.bottom()) } else { input.y.saturating_sub(area.y) };
-    let vis = (total as u16).min(8).min(avail.saturating_sub(2)).max(1) as usize;
-    let h = vis as u16 + 2;
-    let sel = app.slash_sel.min(total - 1);
-    app.slash_sel = sel;
-    if sel < app.slash_top {
-        app.slash_top = sel;
-    }
-    if sel >= app.slash_top + vis {
-        app.slash_top = sel + 1 - vis;
-    }
-    app.slash_top = app.slash_top.min(total.saturating_sub(vis));
-    let top = app.slash_top;
+// ---------- popup "/" (perintah) dan "@" (skill) ----------
+struct Anchor {
+    input: Rect,
+    home: bool,
+    area: Rect,
+    accent: Color,
+}
 
-    let y = if home { input.bottom() } else { input.y.saturating_sub(h) };
-    let r = Rect { x: input.x, y, width: input.width, height: h.min(area.bottom().saturating_sub(y)) };
+impl Anchor {
+    /// Kotak popup setinggi `h`: di bawah input pada layar home, di atas input pada layar chat.
+    fn rect(&self, h: u16) -> Rect {
+        let y = if self.home { self.input.bottom() } else { self.input.y.saturating_sub(h) };
+        Rect { x: self.input.x, y, width: self.input.width, height: h.min(self.area.bottom().saturating_sub(y)) }
+    }
+    fn room(&self) -> u16 {
+        if self.home {
+            self.area.bottom().saturating_sub(self.input.bottom())
+        } else {
+            self.input.y.saturating_sub(self.area.y)
+        }
+    }
+}
+
+fn draw_popups(f: &mut Frame, app: &mut App, input: Rect, home: bool, area: Rect) {
+    let a = Anchor { input, home, area, accent: app.accent() };
+    let ms = app.slash_matches();
+    if !ms.is_empty() {
+        let items = ms
+            .iter()
+            .map(|c| {
+                let n = if c.args.is_empty() { format!("/{}", c.name) } else { format!("/{} {}", c.name, c.args) };
+                (n, c.desc.to_string())
+            })
+            .collect();
+        let hint = " ↑↓ pilih · Tab lengkapi · Enter jalankan ";
+        return draw_list(f, &a, ("perintah", hint), items, &mut app.slash_sel, &mut app.slash_top);
+    }
+    let sk = app.mention_matches();
+    if !sk.is_empty() {
+        let items = sk.iter().map(|s| (format!("@{}", s.name), s.description.clone())).collect();
+        let hint = " ↑↓ pilih · Tab/Enter sisipkan · Esc tutup ";
+        return draw_list(f, &a, ("skill", hint), items, &mut app.mention_sel, &mut app.mention_top);
+    }
+    if app.mention_hint() {
+        let h = 4.min(a.room());
+        if h < 3 {
+            return;
+        }
+        let r = a.rect(h);
+        f.render_widget(Clear, r);
+        let blk = Block::default()
+            .borders(Borders::ALL)
+            .border_type(BorderType::Rounded)
+            .border_style(Style::new().fg(a.accent))
+            .title(Span::styled(" skill ", dim()));
+        let lines = vec![
+            Line::from(Span::styled(" belum ada skill terpasang", Style::new().fg(Color::White))),
+            Line::from(Span::styled(" pasang: /skill install <sumber>", dim())),
+        ];
+        f.render_widget(Paragraph::new(lines).block(blk), r);
+    }
+}
+
+fn draw_list(
+    f: &mut Frame,
+    a: &Anchor,
+    (title, hint): (&str, &str),
+    items: Vec<(String, String)>,
+    sel: &mut usize,
+    top: &mut usize,
+) {
+    const NAME_W: usize = 26;
+    let total = items.len();
+    let vis = (total as u16).min(8).min(a.room().saturating_sub(2)).max(1) as usize;
+    let h = vis as u16 + 2;
+    *sel = (*sel).min(total - 1);
+    if *sel < *top {
+        *top = *sel;
+    }
+    if *sel >= *top + vis {
+        *top = *sel + 1 - vis;
+    }
+    *top = (*top).min(total.saturating_sub(vis));
+
+    let r = a.rect(h);
     f.render_widget(Clear, r);
     let blk = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Rounded)
-        .border_style(Style::new().fg(accent))
-        .title(Span::styled(format!(" perintah {}/{} ", sel + 1, total), dim()))
-        .title_bottom(Span::styled(" ↑↓ pilih · Tab lengkapi · Enter jalankan ", dim()));
+        .border_style(Style::new().fg(a.accent))
+        .title(Span::styled(format!(" {title} {}/{total} ", *sel + 1), dim()))
+        .title_bottom(Span::styled(hint.to_string(), dim()));
     let inner = blk.inner(r);
     f.render_widget(blk, r);
     let w = inner.width.saturating_sub(1) as usize;
     let mut lines = vec![];
-    for (i, c) in ms.iter().enumerate().skip(top).take(vis) {
-        let name = if c.args.is_empty() { format!("/{}", c.name) } else { format!("/{} {}", c.name, c.args) };
-        let text = format!(" {:<26}{}", name, c.desc);
-        let text: String = text.chars().take(w).collect();
+    for (i, (name, desc)) in items.iter().enumerate().skip(*top).take(vis) {
+        let n: String = name.chars().take(NAME_W - 1).collect();
+        let text: String = format!(" {:<nw$}{}", n, desc.replace('\n', " "), nw = NAME_W).chars().take(w).collect();
         let text = format!("{:<w$}", text, w = w);
         let style =
-            if i == sel { Style::new().fg(Color::Black).bg(accent).bold() } else { Style::new().fg(Color::White) };
+            if i == *sel { Style::new().fg(Color::Black).bg(a.accent).bold() } else { Style::new().fg(Color::White) };
         lines.push(Line::from(Span::styled(text, style)));
     }
     f.render_widget(Paragraph::new(lines), inner);
     if total > vis {
-        let mut st = ScrollbarState::new(total).viewport_content_length(vis).position(top);
+        let mut st = ScrollbarState::new(total).viewport_content_length(vis).position(*top);
         f.render_stateful_widget(
             Scrollbar::new(ScrollbarOrientation::VerticalRight)
                 .begin_symbol(None)
                 .end_symbol(None)
-                .style(Style::new().fg(accent)),
+                .style(Style::new().fg(a.accent)),
             inner,
             &mut st,
         );
