@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cakra: AI coding agent untuk terminal</title>
+<meta name="description" content="Cakra adalah AI coding agent untuk terminal. Satu binary, 25 provider LLM, TUI full-layar, skill, sesi yang bisa dilanjutkan. Linux, macOS, Windows, Termux. Open source (MIT).">
+<meta name="theme-color" content="#f2f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://zyvex-star.github.io/cakra/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cakra: AI coding agent untuk terminal">
+<meta property="og:description" content="roda berputar, kode berjalan. TUI Rust, agent Python, 25 provider LLM. Open source (MIT).">
+<meta property="og:url" content="https://zyvex-star.github.io/cakra/">
+<meta property="og:image" content="https://zyvex-star.github.io/cakra/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{
+  color-scheme: light dark;
+  --paper:#f2f4f1; --ink:#0f1c2e; --muted:#44546a; --panel:#ffffff; --line:#c9d1d8;
+  --accent:#e8890c; --accent-ink:#8a4700; --on-accent:#1c1200; --focus:#0b5fff;
+  --term:#12141c; --term-bar:#0b0d13; --term-ink:#e6e9ef; --term-dim:#8089a0; --term-panel:#1e2030;
+  --g1:#ff6b35; --g2:#ffdc5a;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono","Cascadia Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+}
+:root[data-theme="dark"]{
+  --paper:#0d1117; --ink:#e8ecf1; --muted:#9aa7b8; --panel:#151b24; --line:#283241;
+  --accent:#ffb020; --accent-ink:#ffc45c; --on-accent:#1c1200; --focus:#7aa7ff;
+  --term:#090b10; --term-bar:#06070b; --term-panel:#171a28;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0d1117; --ink:#e8ecf1; --muted:#9aa7b8; --panel:#151b24; --line:#283241;
+    --accent:#ffb020; --accent-ink:#ffc45c; --on-accent:#1c1200; --focus:#7aa7ff;
+    --term:#090b10; --term-bar:#06070b; --term-panel:#171a28;
+  }
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:4.5rem;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.65 var(--sans);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+img,svg{max-width:100%}
+a{color:var(--accent-ink);text-underline-offset:.2em}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:3px;border-radius:3px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:-999px;top:.5rem;background:var(--ink);color:var(--paper);padding:.5rem .8rem;z-index:100}
+.skip:focus{left:.5rem}
+.wrap{width:min(1120px,100% - 2.5rem);margin-inline:auto}
+code,kbd,pre{font-family:var(--mono)}
+code{font-size:.9em;background:color-mix(in srgb,var(--ink) 8%,transparent);padding:.1em .35em;border-radius:4px}
+h1,h2,h3{font-family:var(--mono);line-height:1.15;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(1.55rem,3.2vw,2.25rem);font-weight:700}
+h3{font-size:1.1rem;font-weight:700;letter-spacing:-.01em}
+p{margin:.9rem 0 0;max-width:64ch}
+section{padding-block:clamp(3.5rem,8vw,6rem)}
+.lead{font-size:1.15rem;color:var(--muted);max-width:56ch}
+
+/* ---------- nav ---------- */
+.nav{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:1.25rem;min-height:3.6rem}
+.brand{display:flex;align-items:center;gap:.55rem;font:700 1.15rem var(--mono);color:var(--ink);text-decoration:none;letter-spacing:-.02em}
+.brand svg{width:1.6rem;height:1.6rem}
+.nav ul{display:flex;gap:1.1rem;list-style:none;margin:0 0 0 auto;padding:0;overflow-x:auto;scrollbar-width:none}
+.nav ul::-webkit-scrollbar{display:none}
+.nav li a{color:var(--muted);text-decoration:none;font-size:.95rem;white-space:nowrap;padding:.4rem .1rem;border-bottom:2px solid transparent}
+.nav li a:hover{color:var(--ink)}
+.nav li a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tools{display:flex;gap:.4rem;margin-left:.25rem}
+.btn{font:600 .9rem var(--mono);border:1.5px solid var(--ink);background:transparent;color:var(--ink);padding:.45rem .8rem;border-radius:6px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:.4rem;min-height:2.5rem}
+.btn:hover{background:var(--ink);color:var(--paper)}
+.btn.solid{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.solid:hover{filter:brightness(1.08);background:var(--accent);color:var(--on-accent)}
+.btn.icon{padding:.45rem .6rem}
+@media (max-width:860px){.nav{position:static}.nav .wrap{flex-wrap:wrap;padding-block:.4rem}.nav .tools{margin-left:auto}.nav ul{order:3;width:100%;margin:0;gap:1.3rem;padding-bottom:.2rem}}
+
+/* ---------- hero ---------- */
+.hero{padding-block:clamp(2.5rem,6vw,5rem) clamp(3rem,6vw,5rem)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(1.5rem,4vw,3.5rem);align-items:center}
+.hero h1{font-size:clamp(2rem,4.4vw,3.35rem);font-weight:800;letter-spacing:-.035em}
+.hero .lead{margin-top:1.2rem}
+.facts{display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;list-style:none;padding:0;margin:1.4rem 0 0;color:var(--muted);font-size:.95rem}
+.facts li{padding-left:1.1rem;position:relative}
+.facts li::before{content:"";position:absolute;left:0;top:.55em;width:.5rem;height:.5rem;border-radius:50%;background:var(--accent)}
+@media (max-width:940px){.hero .wrap{grid-template-columns:1fr}}
+
+/* ---------- install box ---------- */
+.install{margin-top:1.6rem;max-width:34rem}
+.tabs{display:flex;flex-wrap:wrap;gap:.25rem;border-bottom:1.5px solid var(--ink)}
+.tabs [role=tab]{font:600 .88rem var(--mono);background:transparent;border:1.5px solid transparent;border-bottom:0;color:var(--muted);padding:.5rem .8rem;cursor:pointer;border-radius:6px 6px 0 0;margin-bottom:-1.5px;min-height:2.5rem}
+.tabs [role=tab][aria-selected=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.cmd{display:flex;align-items:stretch;background:var(--term);color:var(--term-ink);border-radius:0 0 8px 8px}
+.cmd pre{margin:0;flex:1;min-width:0;padding:.95rem 1rem;font-size:.86rem;line-height:1.5;white-space:pre-wrap;word-break:break-all}
+.cmd .copy{flex:none;border:0;border-left:1px solid #2b3040;background:transparent;color:var(--term-dim);font:600 .8rem var(--mono);padding:0 .95rem;cursor:pointer;min-width:5.2rem}
+.cmd .copy:hover{color:#fff;background:#1b1f2c}
+.cmd .copy.ok{color:#7ee2a8}
+.install small{display:block;margin-top:.7rem;color:var(--muted);font-size:.9rem;max-width:none}
+
+/* ---------- terminal demo ---------- */
+.term-wrap{container-type:inline-size;min-width:0}
+.term{background:var(--term);color:var(--term-ink);border-radius:10px;overflow:hidden;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 24px 50px -24px rgba(8,16,30,.55),0 2px 6px rgba(8,16,30,.25)}
+.term-bar{display:flex;align-items:center;justify-content:space-between;background:var(--term-bar);color:var(--term-dim);font:500 .78rem var(--mono);padding:.55rem .9rem}
+.term-bar b{color:#ffcf6b;font-weight:700}
+.term-ctl{display:flex;gap:.3rem}
+.term-ctl button{font:600 .72rem var(--mono);border:1px solid #2b3040;background:transparent;color:var(--term-dim);padding:.25rem .55rem;border-radius:4px;cursor:pointer;min-height:1.9rem}
+.term-ctl button:hover{color:#fff;border-color:#4a5168}
+.screen{font-family:var(--mono);font-size:14px;font-size:min(2.9cqw,14px);line-height:1.35;height:27.5em;position:relative;overflow:hidden;
+  padding:.9em 1em .6em;display:flex;flex-direction:column;width:100%;color:var(--term-ink)}
+.t-dim{color:var(--term-dim)}.t-acc{color:#ffb04a}.t-ok{color:#5fd38d}.t-warn{color:#ffd166}.t-code{color:#a0cde6}
+.t-center{text-align:center}
+.t-body{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;gap:.55em;overflow:hidden}
+.t-home{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:.2em;min-height:0}
+.t-logo{line-height:0;margin-bottom:.7em}
+.t-logo .logo-svg{width:24em;max-width:90%;height:auto}
+#exitlogo{padding-bottom:.4rem}#exitlogo .logo-svg{width:min(100%,19rem);height:auto;display:block}
+.t-box{border-left:.35em solid #ffb04a;background:var(--term-panel);padding:.45em .8em .5em;margin-top:.7em;flex:none}
+.t-home .t-box{width:100%;margin-top:1em}
+.t-box .l2{margin-top:.25em}
+.t-cur{display:inline-block;width:.6em;height:1.1em;background:#e6e9ef;vertical-align:text-bottom;margin-left:1px;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.t-status{display:flex;justify-content:space-between;color:var(--term-dim);margin-top:.5em;flex:none}
+.t-user{background:var(--term-panel);padding:.35em .8em .35em .7em;border-left:.35em solid #ffb04a;white-space:pre-wrap}
+.t-ent{white-space:pre-wrap}.t-ent .out{color:var(--term-dim);padding-left:2ch;display:block}
+.t-mention{color:#ffb04a;font-weight:700}
+.t-pop{position:absolute;left:1em;right:1em;bottom:6.1em;background:var(--term);border:1px solid #ffb04a;border-radius:.5em;padding:.2em 0;z-index:2}
+.t-pop.home{position:static;margin-top:.5em;align-self:stretch}
+.t-pop .ttl{color:var(--term-dim);padding:0 .8em;display:flex;justify-content:space-between}
+.t-pop .row{display:grid;grid-template-columns:17ch 1fr;gap:1ch;padding:0 .8em;white-space:nowrap;overflow:hidden}
+.t-pop .row span:last-child{overflow:hidden;text-overflow:ellipsis}
+.t-pop .row.sel{background:#ffb04a;color:#14110a;font-weight:700}
+.t-perm{position:absolute;left:5%;right:5%;top:18%;background:var(--term);border:1px solid #ffd166;border-radius:.5em;padding:.7em 1em;z-index:3;box-shadow:0 .5em 2em rgba(0,0,0,.6)}
+.t-perm .ttl{color:#ffd166;font-weight:700}
+.t-perm .d{color:#a0cde6;white-space:pre-wrap;margin:.5em 0}
+.t-key{padding:0 .35ch;border-radius:3px}
+.t-key.on{background:#5fd38d;color:#06140c;font-weight:700}
+.t-exit{flex:1;display:flex;flex-direction:column;justify-content:center;gap:.15em;padding-left:1ch}
+.term-note{margin:.7rem 0 0;font-size:.85rem;color:var(--muted);max-width:none}
+
+/* ---------- reference (cheat sheet) ---------- */
+.ref{margin-top:2rem;display:grid;grid-template-columns:minmax(10rem,17rem) 1fr;gap:0 2rem;max-width:62rem}
+.ref dt,.ref dd{margin:0;padding:.95rem 0;border-top:1px solid var(--line)}
+.ref dt{font-family:var(--mono);font-weight:700;font-size:.98rem;line-height:1.5}
+.ref dt kbd,.ref dt code{display:inline-block;background:var(--panel);border:1.5px solid var(--ink);border-radius:6px;padding:.05rem .5rem;margin:.1rem .2rem .1rem 0;font-size:.9rem;font-weight:700;box-shadow:0 2px 0 var(--ink)}
+.ref dd{color:var(--muted)}
+.ref dd strong{color:var(--ink);font-weight:600}
+.ref dt:last-of-type,.ref dd:last-of-type{border-bottom:1px solid var(--line)}
+@media (max-width:700px){.ref{grid-template-columns:1fr}.ref dt{padding-bottom:.2rem;border-top:1px solid var(--line)}.ref dd{border-top:0;padding-top:0}}
+
+/* ---------- how it works ---------- */
+.how{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(2rem,5vw,4rem);align-items:center;margin-top:2.2rem}
+.wheel{width:100%;max-width:30rem;margin-inline:auto}
+.wheel text{font-family:var(--mono);fill:var(--ink)}
+.wheel .ring{fill:none;stroke:var(--ink);stroke-width:2}
+.wheel .spoke{stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 5}
+.wheel .node{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.wheel .hub{fill:var(--accent);stroke:var(--ink);stroke-width:2}
+.wheel .dot{fill:var(--accent);stroke:var(--ink);stroke-width:2}
+.wheel .sub{fill:var(--muted);font-size:11px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-top:1.4rem}
+.sides div{border-left:3px solid var(--accent);padding-left:.9rem}
+.sides p{margin:.35rem 0 0;font-size:.97rem;color:var(--muted)}
+@media (max-width:860px){.how{grid-template-columns:1fr}.sides{grid-template-columns:1fr}}
+
+/* ---------- providers ---------- */
+.prov{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:2rem 2.5rem;margin-top:2rem}
+.prov .cols{columns:2;column-gap:2rem}.prov .cols li{break-inside:avoid}
+@media (max-width:1000px){.prov{grid-template-columns:repeat(2,minmax(0,1fr))}.prov>div:nth-child(2){grid-column:1/-1}}
+@media (max-width:560px){.prov{grid-template-columns:1fr}.prov .cols{columns:1}}
+.prov ul{list-style:none;padding:0;margin:.7rem 0 0;font-family:var(--mono);font-size:.95rem;line-height:1.9}
+.prov li::before{content:"";display:inline-block;width:.45rem;height:.45rem;border-radius:50%;border:1.5px solid var(--ink);margin-right:.6rem;vertical-align:.08em}
+.prov li.n::before{background:var(--accent);border-color:var(--accent)}
+.prov p{font-size:.92rem;color:var(--muted)}
+
+/* ---------- two-up code ---------- */
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1.5rem,4vw,3rem);margin-top:2rem}
+.codeblock{background:var(--term);color:var(--term-ink);border-radius:8px;margin-top:1rem;overflow:hidden}
+.codeblock pre{margin:0;padding:1rem 1.1rem;overflow-x:auto;font-size:.84rem;line-height:1.6}
+.codeblock .c{color:#7f8aa3}.codeblock .a{color:#ffb04a;font-weight:700}.codeblock .g{color:#5fd38d}
+.logoline{display:block}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+
+/* ---------- security ---------- */
+.sec{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1.5rem,4vw,3rem);margin-top:2rem}
+.sec ul{margin:.8rem 0 0;padding-left:1.15rem}
+.sec li{margin:.55rem 0;max-width:60ch}
+.sec li::marker{color:var(--accent)}
+.sec .honest{background:var(--panel);border:1.5px solid var(--ink);border-radius:8px;padding:1.2rem 1.3rem 1.3rem}
+.sec .honest li::marker{color:var(--ink)}
+@media (max-width:860px){.sec{grid-template-columns:1fr}}
+
+/* ---------- faq ---------- */
+.faq{margin-top:2rem;max-width:50rem}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;list-style:none;padding:1rem 2rem 1rem 0;font:600 1rem var(--mono);position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";position:absolute;right:.2rem;top:.85rem;font-size:1.3rem;transition:transform .2s}
+.faq details[open] summary::after{transform:rotate(45deg)}
+.faq details p{margin:0 0 1.1rem;color:var(--muted)}
+
+/* ---------- footer ---------- */
+.cta{background:var(--ink);color:var(--paper)}
+.cta h2{color:var(--paper)}
+.cta .lead{color:color-mix(in srgb,var(--paper) 78%,transparent)}
+.cta .install{max-width:38rem}
+.cta .tabs{border-bottom-color:var(--paper)}
+.cta .tabs [role=tab]{color:color-mix(in srgb,var(--paper) 70%,transparent)}
+.cta .tabs [role=tab][aria-selected=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.cta .cmd{background:var(--term-bar)}
+.cta small{color:color-mix(in srgb,var(--paper) 70%,transparent)}
+footer{padding-block:2.2rem 3rem;color:var(--muted);font-size:.95rem}
+footer .wrap{display:flex;flex-wrap:wrap;gap:1rem 2rem;justify-content:space-between;align-items:flex-start}
+footer ul{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.4rem 1.3rem}
+footer p{margin:.2rem 0 0}
+
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}.t-cur{animation:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-en="Skip to content">Lewati ke konten</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Cakra">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff6b35"/><stop offset="1" stop-color="#ffdc5a"/></linearGradient></defs>
+        <circle cx="16" cy="16" r="13" fill="none" stroke="url(#lg)" stroke-width="3"/><circle cx="16" cy="16" r="3.2" fill="url(#lg)"/>
+        <g stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round"><path d="M16 5v8M16 19v8M5 16h8M19 16h8M8.2 8.2l5.6 5.6M18.2 18.2l5.6 5.6M23.8 8.2l-5.6 5.6M13.8 18.2l-5.6 5.6" opacity=".9"/></g></svg>
+      Cakra
+    </a>
+    <nav aria-label="Navigasi utama" style="display:contents">
+      <ul id="menu">
+        <li><a href="#pasang" data-en="Install">Pasang</a></li>
+        <li><a href="#perintah" data-en="Commands">Perintah</a></li>
+        <li><a href="#cara-kerja" data-en="How it works">Cara kerja</a></li>
+        <li><a href="#provider">Provider</a></li>
+        <li><a href="#skill" data-en="Skills &amp; sessions">Skill &amp; sesi</a></li>
+        <li><a href="#keamanan" data-en="Security">Keamanan</a></li>
+        <li><a href="#faq">FAQ</a></li>
+      </ul>
+    </nav>
+    <div class="tools">
+      <button class="btn icon" id="lang" type="button" aria-label="Switch language / Ganti bahasa">EN</button>
+      <button class="btn icon" id="theme" type="button" aria-label="Ganti tema terang/gelap" data-en-aria="Toggle light/dark theme">◐</button>
+      <a class="btn solid" href="https://github.com/zyvex-star/cakra" rel="noopener">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<!-- ================= HERO ================= -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <h1 data-en="Code with an AI agent, right from your terminal.">Tulis kode bersama AI, langsung dari terminal.</h1>
+      <p class="lead" data-en="Cakra reads your project, edits files and runs commands, always with your permission. One binary, 25 LLM providers, on Linux, macOS, Windows and Termux.">Cakra membaca proyekmu, mengedit file, dan menjalankan perintah, selalu dengan izinmu. Satu binary, 25 provider LLM, jalan di Linux, macOS, Windows, dan Termux.</p>
+
+      <div class="install" data-install>
+        <div class="tabs" role="tablist" aria-label="Cara memasang" data-en-aria="Install methods"></div>
+        <div class="cmd"><pre tabindex="0"><code></code></pre><button class="copy" type="button" data-en="Copy">Salin</button></div>
+        <small data-en="Needs Python 3.9+ on your PATH. Then run <code>cakra</code> in any project folder.">Butuh Python 3.9+ di PATH. Lalu jalankan <code>cakra</code> di folder proyek mana pun.</small>
+      </div>
+
+      <ul class="facts">
+        <li data-en="Open source, MIT license">Open source, lisensi MIT</li>
+        <li data-en="No telemetry">Tanpa telemetri</li>
+        <li data-en="Made in Indonesia by Zyvex">Dibuat di Indonesia oleh Zyvex</li>
+      </ul>
+    </div>
+
+    <div class="term-wrap">
+      <div class="term" role="img" aria-label="Simulasi tampilan Cakra: mengetik slash membuka daftar perintah, at memuat skill, agent menulis file setelah izin diberikan." data-en-aria="Simulated Cakra screen: typing slash opens the command list, at loads a skill, the agent writes a file after permission is granted.">
+        <div class="term-bar"><span><b>☸</b> cakra  ~/toko-kopi</span>
+          <span class="term-ctl"><button type="button" id="t-pause" aria-pressed="false" data-en="Pause">Jeda</button><button type="button" id="t-replay" data-en="Replay">Ulangi</button></span></div>
+        <div class="screen" id="screen" aria-hidden="true"></div>
+      </div>
+      <p class="term-note" data-en="A simulation of the real interface (which is in Indonesian), not a recording.">Simulasi tampilan asli, bukan rekaman. Teks di dalamnya memang berbahasa Indonesia, seperti aplikasinya.</p>
+      <noscript><pre class="codeblock" style="padding:1rem">Sesi       perbaiki bug login
+Lanjutkan  cakra -s ses_1c483f017618</pre></noscript>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PASANG ================= -->
+<section id="pasang" style="background:color-mix(in srgb,var(--ink) 4%,var(--paper))">
+  <div class="wrap">
+    <h2 data-en="Running in three steps">Jalan dalam tiga langkah</h2>
+    <p class="lead" data-en="After installing, Cakra works inside whatever folder you launch it from." >Setelah terpasang, Cakra bekerja di folder tempat kamu menjalankannya.</p>
+    <div class="two" style="margin-top:1.6rem;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr))">
+      <div><h3>1. <span data-en="Open a project">Buka proyek</span></h3>
+        <div class="codeblock"><pre><span class="c">$</span> cd proyek-kamu
+<span class="c">$</span> cakra</pre></div></div>
+      <div><h3>2. <span data-en="Connect a provider">Hubungkan provider</span></h3>
+        <div class="codeblock"><pre><span class="a">/connect</span>
+<span class="c"># </span><span data-en="pick provider, paste key, pick model">pilih provider, tempel key, pilih model</span></pre></div></div>
+      <div><h3>3. <span data-en="Describe the task">Ceritakan tugasnya</span></h3>
+        <div class="codeblock"><pre><span class="g">❯</span> <span data-en="fix the failing test in auth.py">perbaiki test yang gagal di auth.py</span></pre></div></div>
+    </div>
+    <p style="margin-top:1.8rem" data-en="Keys are also read from environment variables such as <code>ANTHROPIC_API_KEY</code> or <code>OPENAI_API_KEY</code>. On Termux run <code>pkg install python git</code> first. Check everything with <code>cakra doctor</code>."><span>Key juga dibaca dari environment variable seperti</span> <code>ANTHROPIC_API_KEY</code> atau <code>OPENAI_API_KEY</code>. Di Termux jalankan <code>pkg install python git</code> dulu. Periksa semuanya dengan <code>cakra doctor</code>.</p>
+  </div>
+</section>
+
+<!-- ================= PERINTAH ================= -->
+<section id="perintah">
+  <div class="wrap">
+    <h2 data-en="Everything you type, and what happens">Semua yang bisa kamu ketik, dan akibatnya</h2>
+    <p class="lead" data-en="Cakra is keyboard-first. This is the whole vocabulary you need on day one." >Cakra dikendalikan dari keyboard. Ini seluruh kosakata yang kamu butuhkan di hari pertama.</p>
+    <dl class="ref">
+      <dt><kbd>/</kbd></dt>
+      <dd data-en="<strong>Opens the command list.</strong> Keep typing to filter, use ↑↓ or the mouse wheel to scroll, Tab to complete, Enter to run."><strong>Membuka daftar perintah.</strong> Lanjut mengetik untuk menyaring, ↑↓ atau scroll mouse untuk menggulir, Tab melengkapi, Enter menjalankan.</dd>
+      <dt><kbd>@</kbd></dt>
+      <dd data-en="<strong>Loads a skill into your message.</strong> A scrollable list of installed skills appears; the full SKILL.md travels with that message."><strong>Memuat skill ke pesanmu.</strong> Muncul daftar skill terpasang yang bisa di-scroll; isi SKILL.md lengkap ikut terkirim bersama pesan itu.</dd>
+      <dt><kbd>!</kbd></dt>
+      <dd data-en="<strong>Runs a shell command directly.</strong> Still protected by the deny list (no <code>sudo</code>, no <code>rm -rf /</code>)."><strong>Menjalankan perintah shell langsung.</strong> Tetap dijaga daftar blokir (tanpa <code>sudo</code>, tanpa <code>rm -rf /</code>).</dd>
+      <dt><kbd>Tab</kbd></dt>
+      <dd data-en="<strong>Switches PLAN and BUILD.</strong> PLAN is read-only: the agent investigates and proposes a plan. BUILD may edit and run commands, with your approval."><strong>Berganti antara PLAN dan BUILD.</strong> PLAN hanya membaca: agent menyelidiki dan menyusun rencana. BUILD boleh mengedit dan menjalankan perintah, dengan persetujuanmu.</dd>
+      <dt><kbd>y</kbd><kbd>a</kbd><kbd>n</kbd></dt>
+      <dd data-en="<strong>Answers a permission prompt:</strong> allow once, allow for this session, or refuse. Writes, edits and shell commands always ask unless the policy allows them."><strong>Menjawab permintaan izin:</strong> izinkan sekali, izinkan sepanjang sesi, atau tolak. Menulis, mengedit, dan perintah shell selalu bertanya kecuali diizinkan policy.</dd>
+      <dt><code>/connect</code> <code>/models</code></dt>
+      <dd data-en="<strong>Pick a provider and a model.</strong> The model list is fetched live from the provider's API, and you can type any model id yourself."><strong>Memilih provider dan model.</strong> Daftar model diambil langsung dari API provider, dan kamu boleh mengetik id model apa saja.</dd>
+      <dt><code>/sessions</code> <code>cakra -c</code> <code>cakra -s &lt;id&gt;</code></dt>
+      <dd data-en="<strong>Continue an old conversation.</strong> Sessions save automatically; on exit Cakra prints how to resume."><strong>Melanjutkan percakapan lama.</strong> Sesi tersimpan otomatis; saat keluar Cakra mencetak cara melanjutkannya.</dd>
+      <dt><code>/skill install</code></dt>
+      <dd data-en="<strong>Installs skills</strong> from any git or GitHub URL, <code>owner/repo</code>, or a local folder."><strong>Memasang skill</strong> dari URL git atau GitHub mana pun, <code>owner/repo</code>, atau folder lokal.</dd>
+      <dt><code>/init</code> <code>/export</code> <code>/theme</code></dt>
+      <dd data-en="<strong>Housekeeping:</strong> have the agent write AGENTS.md, save the conversation as Markdown, choose one of six colour themes."><strong>Pelengkap:</strong> minta agent menulis AGENTS.md, simpan percakapan sebagai Markdown, pilih satu dari enam tema warna.</dd>
+      <dt><code>cakra doctor</code></dt>
+      <dd data-en="<strong>Checks your install:</strong> Python, git, bundled agent, config and the active provider."><strong>Memeriksa instalasi:</strong> Python, git, agent bawaan, config, dan provider aktif.</dd>
+    </dl>
+  </div>
+</section>
+
+<!-- ================= CARA KERJA ================= -->
+<section id="cara-kerja" style="background:color-mix(in srgb,var(--ink) 4%,var(--paper))">
+  <div class="wrap">
+    <h2 data-en="One loop, turned on your machine">Satu putaran, berputar di mesinmu</h2>
+    <div class="how">
+      <div>
+        <p class="lead" style="margin-top:0" data-en="<em>Cakra</em> means wheel. The agent loop is one: your message goes to the model, the model asks for a tool, Cakra runs it after you approve, and the result goes back until the task is done.">Cakra berarti roda. Agent loop-nya juga satu: pesanmu ke model, model meminta tool, Cakra menjalankannya setelah kamu setuju, hasilnya kembali ke model, sampai tugas selesai.</p>
+        <div class="sides">
+          <div><h3>Rust</h3><p data-en="The interface, every tool (read, write, edit, shell), permissions, sessions and skills. Nothing that touches your files runs anywhere else.">Antarmuka, semua tool (baca, tulis, edit, shell), izin, sesi, dan skill. Tidak ada yang menyentuh file-mu dijalankan di tempat lain.</p></div>
+          <div><h3>Python</h3><p data-en="Only the loop and the provider clients, written with the standard library. No pip install, and it ships inside the binary.">Hanya loop dan klien provider, ditulis dengan stdlib. Tanpa pip install, dan sudah tertanam di dalam binary.</p></div>
+        </div>
+      </div>
+      <svg class="wheel" viewBox="0 0 360 360" role="img" aria-label="Diagram agent loop: pesan, model LLM, tool di Rust dengan izin, hasil kembali ke model" data-en-aria="Agent loop diagram: message, LLM, tool in Rust with permission, result back to the LLM">
+        <circle class="ring" cx="180" cy="180" r="118"/>
+        <path id="orbit" d="M62 180a118 118 0 1 1 236 0a118 118 0 1 1 -236 0" fill="none"/>
+        <path class="spoke" d="M180 62V298M62 180H298"/>
+        <circle class="dot" r="7"><animateMotion dur="9s" repeatCount="indefinite"><mpath href="#orbit"/></animateMotion></circle>
+        <circle class="hub" cx="180" cy="180" r="30"/>
+        <text x="180" y="177" text-anchor="middle" font-size="12" font-weight="700">agent</text>
+        <text x="180" y="192" text-anchor="middle" font-size="12" font-weight="700">loop</text>
+        <g><rect class="node" x="120" y="22" width="120" height="44" rx="8"/><text x="180" y="42" text-anchor="middle" font-size="13" font-weight="700" data-en="Your message">Pesanmu</text><text class="sub" x="180" y="57" text-anchor="middle" data-en="you type, @skill">kamu ketik, @skill</text></g>
+        <g><rect class="node" x="238" y="158" width="116" height="44" rx="8"/><text x="296" y="178" text-anchor="middle" font-size="13" font-weight="700">LLM</text><text class="sub" x="296" y="193" text-anchor="middle" data-en="your provider">provider-mu</text></g>
+        <g><rect class="node" x="104" y="294" width="152" height="44" rx="8"/><text x="180" y="314" text-anchor="middle" font-size="13" font-weight="700" data-en="Tool in Rust">Tool di Rust</text><text class="sub" x="180" y="329" text-anchor="middle" data-en="after your y / a / n">setelah y / a / n-mu</text></g>
+        <g><rect class="node" x="6" y="158" width="116" height="44" rx="8"/><text x="64" y="178" text-anchor="middle" font-size="13" font-weight="700" data-en="Result">Hasil</text><text class="sub" x="64" y="193" text-anchor="middle" data-en="back to the LLM">kembali ke LLM</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PROVIDER ================= -->
+<section id="provider">
+  <div class="wrap">
+    <h2 data-en="Bring the model you already pay for">Pakai model yang sudah kamu langgani</h2>
+    <p class="lead" data-en="Anthropic is native. Everything else speaks the OpenAI-compatible API, so any new compatible service works through the Custom provider on day one.">Anthropic didukung native. Sisanya memakai API kompatibel OpenAI, jadi layanan baru yang kompatibel langsung bisa dipakai lewat provider Custom.</p>
+    <div class="prov">
+      <div><h3 data-en="Native">Native</h3><ul><li class="n">Anthropic</li></ul>
+        <p data-en="Claude models, live model list.">Model Claude, daftar model live.</p></div>
+      <div><h3 data-en="Cloud (OpenAI-compatible)">Cloud (kompatibel OpenAI)</h3><ul class="cols">
+        <li>OpenAI</li><li>Google Gemini</li><li>OpenRouter</li><li>DeepSeek</li><li>Groq</li><li>xAI (Grok)</li><li>Mistral AI</li><li>Together AI</li><li>Fireworks AI</li><li>Cerebras</li><li>Moonshot (Kimi)</li><li>Z.AI (GLM)</li><li>Alibaba Qwen</li><li>SiliconFlow</li><li>NVIDIA NIM</li><li>Hugging Face</li><li>GitHub Models</li><li>DeepInfra</li><li>Hyperbolic</li></ul></div>
+      <div><h3 data-en="On your machine">Di mesinmu sendiri</h3><ul><li>Ollama</li><li>LM Studio</li><li>llama.cpp / vLLM</li></ul>
+        <p data-en="No key needed. Your code never leaves your computer.">Tanpa key. Kodemu tidak keluar dari komputermu.</p></div>
+      <div><h3 data-en="Anything else">Lainnya</h3><ul><li>Custom endpoint</li><li>Mock (offline)</li></ul>
+        <p data-en="Custom takes any OpenAI-compatible base URL. Mock lets you try the interface without a key.">Custom menerima base URL kompatibel OpenAI apa saja. Mock untuk mencoba antarmuka tanpa key.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SKILL & SESI ================= -->
+<section id="skill" style="background:color-mix(in srgb,var(--ink) 4%,var(--paper))">
+  <div class="wrap">
+    <h2 data-en="Reusable know-how, and conversations you can pick up again">Keahlian yang bisa dipakai ulang, dan percakapan yang bisa dilanjutkan</h2>
+    <div class="two">
+      <div>
+        <h3>Skill</h3>
+        <p data-en="A skill is a folder with a <code>SKILL.md</code> and any helper scripts or data. Install one from any repository, then call it by name with <code>@</code>.">Skill adalah folder berisi <code>SKILL.md</code> beserta skrip atau data pendukung. Pasang dari repositori mana pun, lalu panggil lewat nama dengan <code>@</code>.</p>
+        <div class="codeblock"><pre><span class="c">$</span> cakra skill install owner/repo
+<span class="c">$</span> cakra skill install ./skill-ku <span class="a">--list</span>
+
+<span class="g">❯</span> buatkan landing page pakai <span class="a">@ui-ux-pro-max</span></pre></div>
+        <p data-en="Discovery is recursive, hidden folders such as <code>.claude/skills/</code> included. Skills steer the agent, so install only from sources you trust." style="font-size:.95rem;color:var(--muted)">Pencarian bersifat rekursif, folder tersembunyi seperti <code>.claude/skills/</code> ikut. Skill mengarahkan agent, jadi pasang hanya dari sumber yang kamu percaya.</p>
+      </div>
+      <div>
+        <h3 data-en="Sessions">Sesi</h3>
+        <p data-en="Every conversation is saved. When you quit, Cakra prints the way back in.">Setiap percakapan tersimpan. Saat kamu keluar, Cakra mencetak jalan untuk kembali.</p>
+        <div class="codeblock"><pre id="exitlogo" aria-hidden="true"></pre><pre style="padding-top:0"><span class="c">Sesi      </span> <b>perbaiki bug login</b>
+<span class="c">Lanjutkan </span> cakra -s ses_1c483f017618
+<span class="c">Terakhir  </span> cakra -c</pre></div>
+        <p data-en="<code>cakra -c</code> resumes the latest session in the current folder; <code>/sessions</code> lets you pick from a list." style="font-size:.95rem;color:var(--muted)"><code>cakra -c</code> melanjutkan sesi terakhir di folder ini; <code>/sessions</code> membuka daftar untuk dipilih.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= KEAMANAN ================= -->
+<section id="keamanan">
+  <div class="wrap">
+    <h2 data-en="Built so you stay in control">Dirancang agar kamu tetap memegang kendali</h2>
+    <div class="sec">
+      <div>
+        <h3 data-en="What Cakra does for you">Yang Cakra lakukan untukmu</h3>
+        <ul>
+          <li data-en="Every write, edit and shell command asks first. PLAN mode cannot change anything.">Setiap penulisan, edit, dan perintah shell bertanya dulu. Mode PLAN tidak bisa mengubah apa pun.</li>
+          <li data-en="Shell commands are checked segment by segment (<code>&amp;&amp;</code>, <code>;</code>, <code>|</code>), so <code>ls &amp;&amp; rm -rf x</code> cannot sneak through. Dangerous patterns are blocked outright.">Perintah shell diperiksa per segmen (<code>&amp;&amp;</code>, <code>;</code>, <code>|</code>), jadi <code>ls &amp;&amp; rm -rf x</code> tidak bisa menyelinap. Pola berbahaya langsung diblokir.</li>
+          <li data-en="Commands run with a scrubbed environment: your API keys are never visible to them.">Perintah berjalan dengan environment bersih: API key-mu tidak terlihat oleh mereka.</li>
+          <li data-en="A <code>cakra.toml</code> inside a project is treated as untrusted. It can pick a model or add stricter rules, but cannot change Python, endpoints or allow-lists.">File <code>cakra.toml</code> di dalam proyek dianggap tidak tepercaya. Ia boleh memilih model atau menambah aturan yang lebih ketat, tetapi tidak bisa mengubah Python, endpoint, atau daftar izin.</li>
+          <li data-en="No telemetry and no Cakra server. Your prompts and code go only to the provider you chose.">Tanpa telemetri dan tanpa server Cakra. Prompt dan kodemu hanya dikirim ke provider yang kamu pilih.</li>
+        </ul>
+      </div>
+      <div class="honest">
+        <h3 data-en="What you should know">Yang perlu kamu ketahui</h3>
+        <ul>
+          <li data-en="API keys saved by <code>/connect</code> are stored in plain text in <code>~/.config/cakra/auth.json</code> (permissions 600). Prefer environment variables if that bothers you.">API key yang disimpan <code>/connect</code> berupa teks biasa di <code>~/.config/cakra/auth.json</code> (izin 600). Pakai environment variable bila itu mengganggumu.</li>
+          <li data-en="There is no OS-level sandbox yet. The permission prompt and the policy are the protection, so read what you approve.">Belum ada sandbox tingkat OS. Pelindungnya adalah popup izin dan policy, jadi baca apa yang kamu setujui.</li>
+          <li data-en="Skills and <code>AGENTS.md</code> are instructions to the model, not code, but a hostile repository can still try to steer it.">Skill dan <code>AGENTS.md</code> adalah instruksi untuk model, bukan kode, tetapi repositori jahat tetap bisa mencoba mengarahkannya.</li>
+          <li data-en="Responses are not token-streamed yet, and there is no MCP or LSP support. This is version 0.1.0.">Jawaban belum di-stream per token, dan belum ada dukungan MCP atau LSP. Ini versi 0.1.0.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FAQ ================= -->
+<section id="faq" style="background:color-mix(in srgb,var(--ink) 4%,var(--paper))">
+  <div class="wrap">
+    <h2 data-en="Questions people ask">Pertanyaan yang sering muncul</h2>
+    <div class="faq">
+      <details><summary data-en="Do I need to install Python?">Apakah aku harus memasang Python?</summary>
+        <p data-en="Yes, Python 3.9 or newer must be on your PATH. The agent uses only the standard library and is bundled in the binary, so there is nothing to pip install.">Ya, Python 3.9 atau lebih baru harus ada di PATH. Agent hanya memakai stdlib dan sudah tertanam di binary, jadi tidak ada yang perlu di-pip install.</p></details>
+      <details><summary data-en="Which systems are supported?">Sistem apa saja yang didukung?</summary>
+        <p data-en="Linux (x86_64 and aarch64, static binaries), macOS (Intel and Apple Silicon), Windows 10/11 (commands run in PowerShell) and Termux on Android.">Linux (x86_64 dan aarch64, binary statis), macOS (Intel dan Apple Silicon), Windows 10/11 (perintah berjalan di PowerShell), dan Termux di Android.</p></details>
+      <details><summary data-en="Is it free?">Apakah gratis?</summary>
+        <p data-en="Cakra itself is free and open source under the MIT license. You pay your model provider for usage, or use a local model such as Ollama for free.">Cakra sendiri gratis dan open source berlisensi MIT. Kamu membayar penyedia model untuk pemakaiannya, atau memakai model lokal seperti Ollama tanpa biaya.</p></details>
+      <details><summary data-en="Where does my code go?">Ke mana kodeku dikirim?</summary>
+        <p data-en="Only to the provider you selected, as part of the conversation. Cakra has no server of its own and sends no analytics. With Ollama or LM Studio nothing leaves your machine.">Hanya ke provider yang kamu pilih, sebagai bagian dari percakapan. Cakra tidak punya server sendiri dan tidak mengirim analitik. Dengan Ollama atau LM Studio tidak ada yang keluar dari mesinmu.</p></details>
+      <details><summary data-en="Can I use it offline?">Bisakah dipakai offline?</summary>
+        <p data-en="Yes, with a local model through Ollama, LM Studio or llama.cpp. Installing skills from URLs still needs a connection.">Bisa, dengan model lokal lewat Ollama, LM Studio, atau llama.cpp. Memasang skill dari URL tetap butuh koneksi.</p></details>
+      <details><summary data-en="How do I uninstall it?">Bagaimana cara menghapusnya?</summary>
+        <p data-en="Use the same tool you installed with: <code>npm uninstall -g cakra-cli</code>, <code>pipx uninstall cakra-cli</code>, or delete the <code>cakra</code> binary. Settings, sessions and skills live in <code>~/.config/cakra</code>.">Pakai alat yang sama dengan saat memasang: <code>npm uninstall -g cakra-cli</code>, <code>pipx uninstall cakra-cli</code>, atau hapus binary <code>cakra</code>. Pengaturan, sesi, dan skill ada di <code>~/.config/cakra</code>.</p></details>
+      <details><summary data-en="Who made Cakra?">Siapa pembuat Cakra?</summary>
+        <p data-en="Cakra was created by Zyvex, an independent developer from Indonesia.">Cakra diciptakan oleh Zyvex, developer independen asal Indonesia.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- ================= CTA ================= -->
+<section class="cta" id="mulai">
+  <div class="wrap">
+    <h2 data-en="Try it in your own project">Coba di proyekmu sendiri</h2>
+    <p class="lead" data-en="One command to install, one to start.">Satu perintah untuk memasang, satu untuk memulai.</p>
+    <div class="install" data-install>
+      <div class="tabs" role="tablist" aria-label="Cara memasang" data-en-aria="Install methods"></div>
+      <div class="cmd"><pre tabindex="0"><code></code></pre><button class="copy" type="button" data-en="Copy">Salin</button></div>
+    </div>
+    <p style="margin-top:1.4rem"><a class="btn solid" href="https://github.com/zyvex-star/cakra/releases" rel="noopener" data-en="All downloads">Semua unduhan</a>
+       <a class="btn" style="border-color:var(--paper);color:var(--paper);margin-left:.4rem" href="https://github.com/zyvex-star/cakra" rel="noopener">GitHub</a></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><strong style="font-family:var(--mono);color:var(--ink)">☸ Cakra</strong>
+      <p data-en="Created by Zyvex, Indonesia. MIT license.">Diciptakan oleh Zyvex, Indonesia. Lisensi MIT.</p><p>v0.1.0</p></div>
+    <ul>
+      <li><a href="https://github.com/zyvex-star/cakra" rel="noopener">GitHub</a></li>
+      <li><a href="https://github.com/zyvex-star/cakra/releases" rel="noopener">Releases</a></li>
+      <li><a href="https://www.npmjs.com/package/cakra-cli" rel="noopener">npm</a></li>
+      <li><a href="https://pypi.org/project/cakra-cli/" rel="noopener">PyPI</a></li>
+      <li><a href="https://github.com/zyvex-star/cakra/issues" rel="noopener" data-en="Report an issue">Laporkan masalah</a></li>
+      <li><a href="https://github.com/zyvex-star/cakra/blob/main/CHANGELOG.md" rel="noopener" data-en="Changelog">Catatan rilis</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+(() => {
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+};
+
+/* ---------------- bahasa ---------------- */
+const TITLE = {
+  id: "Cakra: AI coding agent untuk terminal",
+  en: "Cakra: AI coding agent for your terminal",
+};
+const DESC = {
+  id: $('meta[name="description"]').content,
+  en: "Cakra is an AI coding agent for your terminal. One binary, 25 LLM providers, full-screen TUI, skills and resumable sessions. Linux, macOS, Windows, Termux. Open source (MIT).",
+};
+$$("[data-en]").forEach((el) => { el.dataset.id = el.innerHTML; });
+$$("[data-en-aria]").forEach((el) => { el.dataset.idAria = el.getAttribute("aria-label"); });
+let lang = store.get("cakra-lang") || ((navigator.language || "id").toLowerCase().startsWith("id") ? "id" : "en");
+function setLang(l) {
+  lang = l;
+  document.documentElement.lang = l;
+  $$("[data-en]").forEach((el) => { el.innerHTML = l === "en" ? el.dataset.en : el.dataset.id; });
+  $$("[data-en-aria]").forEach((el) => { el.setAttribute("aria-label", l === "en" ? el.dataset.enAria : el.dataset.idAria); });
+  document.title = TITLE[l];
+  $('meta[name="description"]').content = DESC[l];
+  $("#lang").textContent = l === "en" ? "ID" : "EN";
+  store.set("cakra-lang", l);
+}
+
+/* ---------------- tema ---------------- */
+const root = document.documentElement;
+const savedTheme = store.get("cakra-theme");
+if (savedTheme) root.dataset.theme = savedTheme;
+$("#theme").addEventListener("click", () => {
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  store.set("cakra-theme", root.dataset.theme);
+});
+
+/* ---------------- tab pasang + salin ---------------- */
+const REPO = "zyvex-star/cakra";
+const METHODS = [
+  { id: "sh", label: "curl", cmd: `curl -fsSL https://raw.githubusercontent.com/${REPO}/main/install.sh | sh`, os: /linux|mac|android|x11|cros/i },
+  { id: "ps", label: "PowerShell", cmd: `irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex`, os: /win/i },
+  { id: "npm", label: "npm", cmd: "npm install -g cakra-cli" },
+  { id: "pip", label: "pipx", cmd: "pipx install cakra-cli" },
+  { id: "cargo", label: "cargo", cmd: `cargo install --git https://github.com/${REPO}` },
+];
+const ua = navigator.userAgent || "";
+const defaultMethod = /android/i.test(ua) ? "sh" : (METHODS.find((m) => m.os && m.os.test(ua)) || METHODS[0]).id;
+let method = defaultMethod;
+let uid = 0;
+$$("[data-install]").forEach((box) => {
+  const tabs = $(".tabs", box), code = $("code", box), copy = $(".copy", box);
+  const n = ++uid;
+  $(".cmd", box).setAttribute("role", "tabpanel");
+  METHODS.forEach((m, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "tab"); b.textContent = m.label; b.id = `tab-${n}-${m.id}`; b.dataset.m = m.id;
+    b.addEventListener("click", () => select(m.id, true));
+    b.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const j = (i + (e.key === "ArrowRight" ? 1 : METHODS.length - 1)) % METHODS.length;
+      select(METHODS[j].id, true); $(`[data-m="${METHODS[j].id}"]`, tabs).focus();
+    });
+    tabs.appendChild(b);
+  });
+  copy.addEventListener("click", async () => {
+    const text = METHODS.find((m) => m.id === method).cmd;
+    try { await navigator.clipboard.writeText(text); }
+    catch (_) { const r = document.createRange(); r.selectNodeContents(code); const s = getSelection(); s.removeAllRanges(); s.addRange(r); try { document.execCommand("copy"); } catch (__) {} }
+    copy.classList.add("ok"); copy.textContent = lang === "en" ? "Copied" : "Disalin";
+    setTimeout(() => { copy.classList.remove("ok"); copy.innerHTML = lang === "en" ? copy.dataset.en : copy.dataset.id; }, 1400);
+  });
+});
+function select(id, user) {
+  method = id;
+  $$("[data-install]").forEach((box) => {
+    $$("[role=tab]", box).forEach((t) => { const on = t.dataset.m === id; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; });
+    $("code", box).textContent = METHODS.find((m) => m.id === id).cmd;
+  });
+}
+select(defaultMethod);
+
+/* ---------------- logo ASCII ---------------- */
+const L = {
+  C: [" ██████╗", "██╔════╝", "██║     ", "██║     ", "╚██████╗", " ╚═════╝"],
+  A: [" █████╗ ", "██╔══██╗", "███████║", "██╔══██║", "██║  ██║", "╚═╝  ╚═╝"],
+  K: ["██╗  ██╗", "██║ ██╔╝", "█████╔╝ ", "██╔═██╗ ", "██║  ██╗", "╚═╝  ╚═╝"],
+  R: ["██████╗ ", "██╔══██╗", "██████╔╝", "██╔══██╗", "██║  ██║", "╚═╝  ╚═╝"],
+};
+const LOGO = [0, 1, 2, 3, 4, 5].map((r) => [L.C, L.A, L.K, L.R, L.A].map((l) => l[r].padEnd(8)).join(" "));
+const GRAD = (i, n = 5) => { const f = (a, b) => Math.round(a + (b - a) * i / (n - 1)); return `rgb(255,${f(107, 220)},${f(53, 90)})`; };
+// Logo digambar dari sel blok saja (tanpa karakter bingkai), supaya rapi di font apa pun.
+const logoHTML = () => {
+  const rows = LOGO.slice(0, 5), cols = rows[0].length;
+  let r = "";
+  rows.forEach((line, y) => { [...line].forEach((ch, x) => { if (ch === "█") r += `<rect x="${x}" y="${y * 2}" width="1.02" height="2.02" fill="${GRAD(y)}"/>`; }); });
+  return `<svg class="logo-svg" viewBox="0 0 ${cols} ${rows.length * 2}" role="img" aria-label="CAKRA" shape-rendering="crispEdges">${r}</svg>`;
+};
+$("#exitlogo").innerHTML = logoHTML();
+
+/* ---------------- demo terminal ---------------- */
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const CMDS = [
+  ["help", "Bantuan & shortcut"], ["new", "Sesi baru (bersihkan percakapan)"], ["sessions", "Daftar sesi / lanjutkan sesi lama"],
+  ["models", "Pilih model dari provider aktif"], ["connect", "Hubungkan / ganti provider (API key)"],
+  ["disconnect", "Hapus API key tersimpan"], ["mode", "Ganti mode PLAN / BUILD (juga Tab)"],
+  ["plan", "Mode PLAN: read-only"], ["build", "Mode BUILD: boleh edit & jalankan"], ["theme", "Ganti tema warna"],
+  ["skills", "Daftar skill terpasang"], ["skill install", "Pasang skill (URL git/GitHub, owner/repo, folder)"],
+  ["skill remove", "Hapus skill"], ["init", "Buat / perbarui AGENTS.md"], ["export", "Ekspor percakapan ke Markdown"],
+  ["quit", "Keluar dari Cakra"],
+];
+const SKILLS = [
+  ["banner-design", "Design banners for social media, ads, website heroes"], ["brand", "Brand voice, visual identity, messaging frameworks"],
+  ["design", "Comprehensive design skill: brand identity, tokens, UI"], ["design-system", "Token architecture, component specifications"],
+  ["rust-review", "Review kode Rust (ownership, error handling, unsafe)"], ["slides", "Create strategic HTML presentations with Chart.js"],
+  ["ui-styling", "Create accessible user interfaces with shadcn/ui, Tailwind"], ["ui-ux-pro-max", "UI/UX design intelligence for web, mobile, and desktop"],
+];
+const screen = $("#screen");
+let S;
+const fresh = () => ({ view: "home", input: "", pop: null, entries: [], busy: false, perm: null, exit: false, spin: 0 });
+const hl = (t) => esc(t).replace(/(^|\s)(@[\w-]+)/g, '$1<span class="t-mention">$2</span>');
+function popHTML(p, home) {
+  const vis = 6, top = Math.min(Math.max(0, p.sel - vis + 1), Math.max(0, p.items.length - vis));
+  const rows = p.items.slice(top, top + vis).map((it, i) => `<div class="row${top + i === p.sel ? " sel" : ""}"><span>${esc(it[0])}</span><span>${esc(it[1])}</span></div>`).join("");
+  return `<div class="t-pop${home ? " home" : ""}"><div class="ttl"><span>${p.title} ${p.sel + 1}/${p.items.length}</span><span>↑↓ pilih · Tab lengkapi</span></div>${rows}</div>`;
+}
+function entryHTML(e) {
+  if (e.k === "user") return `<div class="t-user">${hl(e.t)}</div>`;
+  if (e.k === "sys") return `<div class="t-ent t-dim"><i>· ${esc(e.t)}</i></div>`;
+  if (e.k === "asst") return `<div class="t-ent"><span class="t-acc"><b>◆</b></span> ${esc(e.t)}</div>`;
+  if (e.k === "tool") return `<div class="t-ent"><span class="t-ok">✓</span> <span class="t-warn">${esc(e.t)}</span>${e.out ? `<span class="out">${esc(e.out)}</span>` : ""}</div>`;
+  return "";
+}
+function draw() {
+  if (S.exit) {
+    screen.innerHTML = `<div class="t-exit"><div class="t-logo">${logoHTML()}</div><div><span class="t-dim">Sesi      </span> <b>buat landing page toko kopi</b></div><div><span class="t-dim">Lanjutkan </span> cakra -s ses_1c483f017618</div><div><span class="t-dim">Terakhir  </span> cakra -c</div></div>`;
+    return;
+  }
+  const home = S.view === "home";
+  const box = `<div class="t-box"><div>${S.input ? hl(S.input) : '<span class="t-dim">Ketik pesan…  "/" perintah · "@" skill · "!" shell</span>'}<span class="t-cur"></span></div><div class="l2"><b class="t-acc">Build</b> <span class="t-dim">  Anthropic · claude-sonnet-5-5</span></div></div>`;
+  let h = "";
+  if (home) {
+    h += `<div class="t-home"><div class="t-logo">${logoHTML()}</div><div class="t-dim">roda berputar, kode berjalan</div>${box}${S.pop ? popHTML(S.pop, true) : ""}</div>`;
+    h += `<div class="t-status"><span>~/toko-kopi</span><span>v0.1.0</span></div>`;
+  } else {
+    const spin = S.busy ? `<div class="t-dim">${"⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[S.spin % 10]} ${S.busy}</div>` : "";
+    h += `<div class="t-body">${S.entries.map(entryHTML).join("")}${spin}</div>${box}`;
+    h += `<div class="t-status"><span>~/toko-kopi</span><span>${S.busy ? "bekerja · esc batal" : "tab mode · / perintah · @ skill"}</span></div>`;
+    if (S.pop) h += popHTML(S.pop, false);
+    if (S.perm) h += `<div class="t-perm"><div class="ttl">⚠ izin diperlukan</div><div><b>Tulis file?</b></div><div class="d">index.html\n&lt;!doctype html&gt;\n&lt;title&gt;Kopi Senja&lt;/title&gt;</div><div><span class="t-key${S.perm === "y" ? " on" : ""}">[y]</span> izinkan  <span class="t-key">[a]</span> izinkan sesi ini  <span class="t-key">[n]</span> tolak</div></div>`;
+  }
+  screen.innerHTML = h;
+}
+
+let run = 0, paused = false, visible = true, reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const CANCEL = Symbol("cancel");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function play() {
+  const my = ++run;
+  const w = async (ms) => {
+    await sleep(ms);
+    while ((paused || !visible) && my === run) await sleep(160);
+    if (my !== run) throw CANCEL;
+  };
+  const type = async (str, ms = 70) => { for (const ch of str) { S.input += ch; draw(); await w(ms + Math.random() * 40); } };
+  try {
+    S = fresh(); draw(); await w(1100);
+    // 1) palet perintah
+    S.input = "/"; S.pop = { title: "perintah", items: CMDS, sel: 0 }; draw(); await w(900);
+    for (let i = 1; i <= 11; i++) { S.pop.sel = i; draw(); await w(i < 4 ? 260 : 150); }
+    await w(500); S.input = ""; S.pop = null; draw(); await w(500);
+    // 2) @skill
+    S.input = "@"; S.pop = { title: "skill", items: SKILLS, sel: 0 }; draw(); await w(900);
+    await type("ui", 160);
+    S.pop = { title: "skill", items: [SKILLS[6], SKILLS[7], ...SKILLS.filter((_, i) => i < 6)], sel: 1 }; draw(); await w(900);
+    S.input = "@ui-ux-pro-max "; S.pop = null; draw(); await w(500);
+    await type("buat landing page toko kopi", 55);
+    await w(700);
+    // 3) kirim
+    S.view = "chat"; S.entries.push({ k: "user", t: S.input }, { k: "sys", t: "skill dimuat: ui-ux-pro-max" });
+    S.input = ""; S.busy = "berpikir…"; draw();
+    const spinT = setInterval(() => { if (S.busy) { S.spin++; if (my === run && !S.exit) draw(); } }, 110);
+    try {
+      await w(1500); S.busy = false;
+      S.entries.push({ k: "asst", t: "Aku jalankan pencarian design system dari skill dulu, lalu menulis halamannya." }); draw(); await w(1100);
+      S.entries.push({ k: "tool", t: '$ python3 scripts/search.py "coffee shop" --design-system', out: "Pola: hero + menu + lokasi\nPalet: espresso #3b2a20, krem #f4ead8\n[exit code: 0]" }); draw(); await w(1700);
+      S.pop = null; S.perm = "ask"; draw(); await w(1900);
+      S.perm = "y"; draw(); await w(550); S.perm = null;
+      S.entries.push({ k: "tool", t: "write index.html", out: "ditulis 8120 byte ke ~/toko-kopi/index.html" }); draw(); await w(1000);
+      S.entries.push({ k: "asst", t: "Selesai. Buka index.html di browser untuk melihat halamannya." }); draw(); await w(3200);
+    } finally { clearInterval(spinT); }
+    // 4) keluar
+    S.exit = true; draw(); await w(4200);
+    if (!reduce) play();
+  } catch (e) { if (e !== CANCEL) throw e; }
+}
+function staticFrame() {
+  S = fresh(); S.view = "chat";
+  S.entries = [{ k: "user", t: "@ui-ux-pro-max buat landing page toko kopi" }, { k: "sys", t: "skill dimuat: ui-ux-pro-max" },
+    { k: "asst", t: "Aku jalankan pencarian design system dari skill dulu, lalu menulis halamannya." },
+    { k: "tool", t: "write index.html", out: "ditulis 8120 byte ke ~/toko-kopi/index.html" },
+    { k: "asst", t: "Selesai. Buka index.html di browser untuk melihat halamannya." }];
+  draw();
+}
+$("#t-replay").addEventListener("click", () => { paused = false; $("#t-pause").setAttribute("aria-pressed", "false"); lang === "en" ? ($("#t-pause").textContent = "Pause") : ($("#t-pause").textContent = "Jeda"); play(); });
+$("#t-pause").addEventListener("click", (e) => {
+  paused = !paused; e.currentTarget.setAttribute("aria-pressed", paused);
+  e.currentTarget.textContent = paused ? (lang === "en" ? "Resume" : "Lanjut") : (lang === "en" ? "Pause" : "Jeda");
+});
+new IntersectionObserver((en) => { visible = en[0].isIntersecting; }, { threshold: 0.2 }).observe($(".term"));
+if (reduce) { staticFrame(); const w = $(".wheel"); if (w && w.pauseAnimations) w.pauseAnimations(); } else play();
+
+/* ---------------- menu aktif saat scroll ---------------- */
+const links = $$("#menu a");
+const spy = new IntersectionObserver((entries) => {
+  entries.forEach((en) => {
+    if (en.isIntersecting) links.forEach((a) => a.setAttribute("aria-current", String(a.getAttribute("href") === "#" + en.target.id)));
+  });
+}, { rootMargin: "-45% 0px -50% 0px" });
+links.forEach((a) => { const t = $(a.getAttribute("href")); if (t) spy.observe(t); });
+
+$("#lang").addEventListener("click", () => setLang(lang === "id" ? "en" : "id"));
+setLang(lang);
+})();
+</script>
+</body>
+</html>

@@ -5,12 +5,11 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  # Jalankan manual (Actions -> Release -> Run workflow, pilih TAG di "Use workflow from").
-  # allow_partial: tetap rilis walau sebagian build (mis. macOS) gagal; platform yang gagal dilewati.
+  # Manual: Actions -> Release -> Run workflow, pilih TAG di "Use workflow from".
   workflow_dispatch:
     inputs:
-      allow_partial:
-        description: "Rilis walau ada build yang gagal (platform itu dilewati)"
+      skip_macos:
+        description: "Lewati build macOS (mis. runner macOS tidak tersedia di akunmu)"
         type: boolean
         default: false
 
@@ -29,6 +28,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
+      build: ${{ steps.m.outputs.build }}
+      wheels: ${{ steps.m.outputs.wheels }}
+      skip_macos: ${{ steps.m.outputs.skip_macos }}
     steps:
       - uses: actions/checkout@v4
       - id: v
@@ -39,6 +41,23 @@ jobs:
             echo "tag ($tag) tidak sama dengan versi Cargo.toml ($cargo_v)"; exit 1
           fi
           echo "version=$tag" >> "$GITHUB_OUTPUT"
+      # macOS dilewati bila input skip_macos dicentang ATAU repo variable SKIP_MACOS=true
+      # (Settings -> Secrets and variables -> Actions -> Variables).
+      - id: m
+        run: |
+          skip="${{ inputs.skip_macos || vars.SKIP_MACOS }}"
+          build='[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","musl":true},{"os":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-musl","musl":true},{"os":"windows-latest","target":"x86_64-pc-windows-msvc"}'
+          wheels='[{"os":"ubuntu-latest","target":"x86_64","manylinux":"auto"},{"os":"ubuntu-24.04-arm","target":"aarch64","manylinux":"auto"},{"os":"windows-latest","target":"x64"}'
+          if [ "$skip" != "true" ]; then
+            build="$build"',{"os":"macos-14","target":"aarch64-apple-darwin"},{"os":"macos-14","target":"x86_64-apple-darwin"}'
+            wheels="$wheels"',{"os":"macos-14","target":"x86_64"},{"os":"macos-14","target":"aarch64"}'
+          fi
+          {
+            echo "build=${build}]"
+            echo "wheels=${wheels}]"
+            echo "skip_macos=${skip:-false}"
+          } >> "$GITHUB_OUTPUT"
+          echo "skip_macos=${skip:-false}"
 
   build:
     needs: check
@@ -47,12 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, musl: true }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, musl: true }
-          - { os: macos-14, target: aarch64-apple-darwin }
-          - { os: macos-14, target: x86_64-apple-darwin }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+        include: ${{ fromJSON(needs.check.outputs.build) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -90,8 +104,6 @@ jobs:
 
   release:
     needs: [check, build]
-    # semua build sukses, atau (manual) allow_partial dengan build yang tersisa
-    if: ${{ !cancelled() && needs.check.result == 'success' && (needs.build.result == 'success' || inputs.allow_partial) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -109,7 +121,6 @@ jobs:
 
   npm:
     needs: [check, release]
-    if: ${{ !cancelled() && needs.release.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -121,7 +132,7 @@ jobs:
         with:
           pattern: bin-*
           path: dist
-      - run: node scripts/build-npm.mjs --version "${{ needs.check.outputs.version }}" --artifacts dist --out npm-out ${{ inputs.allow_partial && '--partial' || '--strict' }}
+      - run: node scripts/build-npm.mjs --version "${{ needs.check.outputs.version }}" --artifacts dist --out npm-out ${{ needs.check.outputs.skip_macos == 'true' && '--partial' || '--strict' }}
       - name: Publish (paket platform dulu, paket utama terakhir)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
@@ -137,12 +148,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, target: x86_64, manylinux: auto }
-          - { os: ubuntu-24.04-arm, target: aarch64, manylinux: auto }
-          - { os: macos-14, target: x86_64 }
-          - { os: macos-14, target: aarch64 }
-          - { os: windows-latest, target: x64 }
+        include: ${{ fromJSON(needs.check.outputs.wheels) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -172,7 +178,6 @@ jobs:
 
   pypi:
     needs: [release, pypi-wheels, pypi-sdist]
-    if: ${{ !cancelled() && needs.release.result == 'success' && needs.pypi-sdist.result == 'success' && (needs.pypi-wheels.result == 'success' || inputs.allow_partial) }}
     runs-on: ubuntu-latest
     environment: pypi
     permissions:

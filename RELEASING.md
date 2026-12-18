@@ -41,15 +41,34 @@ maturin build --release && pip install --force-reinstall target/wheels/*.whl && 
 Job npm/PyPI hanya jalan setelah GitHub Release berhasil, jadi gagal di sana tidak merusak rilis binary. Perbaiki lalu
 jalankan ulang job dari tab Actions. Versi yang sudah terbit di npm/PyPI tidak bisa ditimpa: naikkan patch (0.1.1).
 
-## Build macOS gagal / Cancelled
+## Runner macOS tidak tersedia
 
-1. Buka job yang merah/abu-abu di tab Actions dan baca **Annotations** di bagian atas halamannya (itu penyebab sebenarnya).
-   Runner macOS memakai label `macos-14`; di repo **privat** menit macOS dihitung 10x dan bisa habis. Repo publik gratis.
-2. Perbaiki penyebabnya lalu **Re-run failed jobs**.
-3. Jika perlu rilis sekarang tanpa macOS: Actions -> Release -> **Run workflow**, pilih **tag** di "Use workflow from",
-   centang `allow_partial`. Platform yang gagal dilewati (npm tanpa paket darwin; wheel macOS tidak ada, `pip` di macOS
-   akan membangun dari sdist bila Rust terpasang; `install.sh` membangun dari source bila `cargo` ada).
-4. Tag perlu dipindah setelah memperbaiki kode (hanya aman jika belum ada yang terbit ke npm/PyPI):
-   ```sh
-   git tag -f v0.1.0 && git push -f origin v0.1.0
-   ```
+Gejala: job macOS "Cancelled" dengan annotation *"The job was not acquired by Runner of type hosted even after multiple
+attempts"*. Itu GitHub yang tidak menyediakan runner macOS untuk akunmu (bukan bug kode). Lewati macOS:
+
+- **Selalu** (disarankan sampai runner macOS tersedia): simpan repo variable
+  ```sh
+  gh variable set SKIP_MACOS --body true -R USER/REPO
+  ```
+- **Sekali saja**: Actions -> Release -> Run workflow, pilih tag di "Use workflow from", centang `skip_macos`.
+
+Dampaknya: binary dan paket untuk Linux (x64/arm64) dan Windows terbit; npm tanpa paket darwin; wheel macOS tidak ada.
+Pengguna macOS tetap bisa: `pipx install cakra-cli` (membangun dari sdist bila Rust terpasang) atau `install.sh`
+(membangun dari source bila `cargo` ada) atau `cargo install --git https://github.com/USER/REPO`.
+Hapus variable `SKIP_MACOS` kalau runner macOS sudah tersedia (cek: Settings -> Billing, tambahkan metode pembayaran).
+
+## Memindahkan tag setelah memperbaiki kode
+
+Aman hanya jika belum ada versi itu di npm/PyPI:
+```sh
+git tag -f v0.1.0 && git push -f origin v0.1.0
+```
+
+## Membersihkan versi npm yang salah terbit
+
+Versi npm tidak bisa ditimpa. Beri tanda usang (jangan unpublish):
+```sh
+npm login
+npm deprecate "cakra-cli@<0.1.0" "placeholder tanpa binary, pakai versi 0.1.0 atau lebih baru"
+```
+`latest` otomatis pindah ke 0.1.0 saat rilis CI terbit.
