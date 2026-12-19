@@ -12,14 +12,14 @@ OpenRouter, Ollama, dan banyak lagi.
 |---|---|
 | Linux / macOS / Termux | `curl -fsSL https://raw.githubusercontent.com/zyvex-star/cakra/main/install.sh \| sh` |
 | Windows (PowerShell) | `irm https://raw.githubusercontent.com/zyvex-star/cakra/main/install.ps1 \| iex` |
-| npm | `npm install -g cakra-cli` |
+| npm | `npm install -g cakra-cli` (**masih bermasalah, pakai cara lain dulu**) |
 | pip / pipx / uv | `pipx install cakra-cli` |
 | Dari source | `cargo install --git https://github.com/zyvex-star/cakra` |
 
 Semuanya memasang satu perintah: **`cakra`**. Butuh **Python 3.9+** di `PATH` (agent hanya memakai stdlib, tidak perlu
 `pip install`) dan `git` bila ingin memasang skill dari URL. Jalankan `cakra doctor` untuk memeriksa instalasi.
 
-Catatan: di Windows perintah shell berjalan di PowerShell; di Termux jalankan `pkg install python git` dulu.
+Catatan: binary macOS siap pakai belum ada di rilis 0.1.0, jadi di macOS pasang dari source (`cargo install`). Di Windows perintah shell berjalan di PowerShell; di Termux jalankan `pkg install python git` dulu.
 
 ## Mulai
 

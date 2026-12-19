@@ -136,9 +136,30 @@ jobs:
       - name: Publish (paket platform dulu, paket utama terakhir)
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.check.outputs.version }}
         run: |
+          set -euo pipefail
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error title=Secret NPM_TOKEN kosong::Isi dengan: gh secret set NPM_TOKEN"
+            exit 1
+          fi
+          if ! user="$(npm whoami 2>&1)"; then
+            echo "::error title=Token npm ditolak::$user"
+            exit 1
+          fi
+          echo "login npm sebagai: $user"
           for p in $(cat npm-out/publish-order.txt); do
-            (cd "npm-out/$p" && npm publish --access public)
+            if npm view "$p@$VERSION" version >/dev/null 2>&1; then
+              echo "$p@$VERSION sudah terbit, dilewati"
+              continue
+            fi
+            echo "::group::npm publish $p@$VERSION"
+            if ! (cd "npm-out/$p" && npm publish --access public); then
+              echo "::endgroup::"
+              echo "::error title=Gagal menerbitkan $p::Baca log di atas. E403 = token tanpa izin buat paket baru atau tanpa bypass 2FA; E404 = token dibatasi ke paket tertentu; E402 = paket butuh --access public."
+              exit 1
+            fi
+            echo "::endgroup::"
           done
 
   pypi-wheels:

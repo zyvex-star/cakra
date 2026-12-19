@@ -15,7 +15,7 @@ and support for Anthropic, OpenAI, Gemini, OpenRouter, Ollama and many more.
 |---|---|
 | Linux / macOS / Termux | `curl -fsSL https://raw.githubusercontent.com/zyvex-star/cakra/main/install.sh \| sh` |
 | Windows (PowerShell) | `irm https://raw.githubusercontent.com/zyvex-star/cakra/main/install.ps1 \| iex` |
-| npm | `npm install -g cakra-cli` |
+| npm | `npm install -g cakra-cli` (**known problems for now, prefer another method**) |
 | pip / pipx / uv | `pipx install cakra-cli` (or `pip install cakra-cli`, `uv tool install cakra-cli`) |
 | From source | `cargo install --git https://github.com/zyvex-star/cakra` |
 
@@ -26,7 +26,7 @@ Run `cakra doctor` to verify your setup.
 <details><summary>Platform notes</summary>
 
 - **Linux**: prebuilt binaries are static (musl), so they run on any distro. x86_64 and aarch64.
-- **macOS**: Intel and Apple Silicon. If Python gives certificate errors, run the "Install Certificates" command that
+- **macOS**: no prebuilt binary in release 0.1.0 yet; install from source (`cargo install --git https://github.com/zyvex-star/cakra`). Intel and Apple Silicon both compile. If Python gives certificate errors, run the "Install Certificates" command that
   ships with python.org installers, or use Homebrew Python.
 - **Windows 10/11**: use Windows Terminal. Shell commands run in PowerShell (`pwsh` if installed, otherwise Windows
   PowerShell). Config lives in `%USERPROFILE%\.config\cakra`.

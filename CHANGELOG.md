@@ -15,4 +15,5 @@ Rilis publik pertama.
 - Sesi tersimpan otomatis: `cakra -s <id>`, `cakra -c`, `/sessions`; ringkasan + logo saat keluar.
 - Mode PLAN (read-only) dan BUILD; tema warna; `/init`, `/export`, `/status`, `cakra doctor`.
 - Lintas platform: Linux, macOS (Intel + Apple Silicon), Windows (PowerShell), Termux.
+- Masalah yang diketahui: pemasangan lewat npm masih bermasalah (sedang diperbaiki); binary macOS belum tersedia di rilis ini (pasang dari source).
 - Distribusi: GitHub Releases, `curl | sh`, PowerShell, npm (`cakra-cli`), PyPI (`cakra-cli`).
