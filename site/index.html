@@ -19,7 +19,7 @@
 :root{
   color-scheme: light dark;
   --paper:#f2f4f1; --ink:#0f1c2e; --muted:#44546a; --panel:#ffffff; --line:#c9d1d8;
-  --accent:#e8890c; --accent-ink:#8a4700; --on-accent:#1c1200; --focus:#0b5fff;
+  --accent:#e8890c; --accent-ink:#8a4700; --on-accent:#1c1200; --focus:#a85500;
   --term:#12141c; --term-bar:#0b0d13; --term-ink:#e6e9ef; --term-dim:#8089a0; --term-panel:#1e2030;
   --g1:#ff6b35; --g2:#ffdc5a;
   --danger-bg:#fdecea; --danger-bd:#d32f2f; --danger-tx:#8a1414;
@@ -28,19 +28,21 @@
 }
 :root[data-theme="dark"]{
   --paper:#0d1117; --ink:#e8ecf1; --muted:#9aa7b8; --panel:#151b24; --line:#283241;
-  --accent:#ffb020; --accent-ink:#ffc45c; --on-accent:#1c1200; --focus:#7aa7ff;
+  --accent:#ffb020; --accent-ink:#ffc45c; --on-accent:#1c1200; --focus:#ffc45c;
   --term:#090b10; --term-bar:#06070b; --term-panel:#171a28;
   --danger-bg:#2b1416; --danger-bd:#ff6b6b; --danger-tx:#ffc9c9;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
     --paper:#0d1117; --ink:#e8ecf1; --muted:#9aa7b8; --panel:#151b24; --line:#283241;
-    --accent:#ffb020; --accent-ink:#ffc45c; --on-accent:#1c1200; --focus:#7aa7ff;
+    --accent:#ffb020; --accent-ink:#ffc45c; --on-accent:#1c1200; --focus:#ffc45c;
     --term:#090b10; --term-bar:#06070b; --term-panel:#171a28;
     --danger-bg:#2b1416; --danger-bd:#ff6b6b; --danger-tx:#ffc9c9;
   }
 }
-*,*::before,*::after{box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+a,button,summary,input,[role=tab]{touch-action:manipulation}
+::selection{background:color-mix(in srgb,var(--accent) 38%,transparent);color:inherit}
 html{scroll-behavior:smooth;scroll-padding-top:6.2rem;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.65 var(--sans);
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -94,6 +96,22 @@ section{padding-block:clamp(3.5rem,8vw,6rem)}
   .pill li a{padding:.85rem 1rem;font-size:1rem;border-radius:1rem}
   .only-mobile{display:block}
 }
+
+/* ---------- interaksi & rapi ---------- */
+.btn,.tabs [role=tab],.cmd .copy{transition:background .15s,color .15s,border-color .15s,transform .12s,filter .15s}
+.btn:active,.tabs [role=tab]:active{transform:scale(.97)}
+.faq summary:hover{color:var(--accent-ink)}
+.prov li{transition:transform .15s}.prov li:hover{transform:translateX(3px)}
+.ref dt kbd,.ref dt code{transition:transform .12s,box-shadow .12s}
+.ref dt kbd:hover,.ref dt code:hover{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+.filter{display:block;width:100%;max-width:25rem;margin-top:1.4rem;padding:.7rem 1.1rem;border:1.5px solid var(--ink);border-radius:999px;background:var(--panel);color:var(--ink);font:500 .95rem var(--sans);-webkit-appearance:none;appearance:none}
+.filter::placeholder{color:var(--muted)}
+.nores{margin:.7rem 0 0;color:var(--muted);font-size:.92rem}.nores:empty{display:none}
+.codeblock{position:relative}
+.cb-copy{position:absolute;top:.55rem;right:.55rem;font:600 .72rem var(--mono);color:var(--term-dim);background:var(--term);border:1px solid #2b3040;border-radius:999px;padding:.3rem .75rem;cursor:pointer;min-height:1.9rem;transition:color .15s,border-color .15s}
+.cb-copy:hover{color:#fff;border-color:#4a5168}.cb-copy.ok{color:#7ee2a8}
+.rv{opacity:0;transform:translateY(16px);transition:opacity .55s ease,transform .55s ease}
+.rv.in{opacity:1;transform:none}
 
 /* ---------- hero ---------- */
 .hero{padding-block:clamp(6.4rem,12vw,8.4rem) clamp(3rem,6vw,5rem)}
@@ -340,6 +358,9 @@ Lanjutkan  cakra -s ses_1c483f017618</pre></noscript>
   <div class="wrap">
     <h2 data-en="Everything you type, and what happens">Semua yang bisa kamu ketik, dan akibatnya</h2>
     <p class="lead" data-en="Cakra is keyboard-first. This is the whole vocabulary you need on day one." >Cakra dikendalikan dari keyboard. Ini seluruh kosakata yang kamu butuhkan di hari pertama.</p>
+    <label class="sr-only" for="rf" data-en="Search commands">Cari perintah</label>
+    <input class="filter" id="rf" type="search" autocomplete="off" placeholder="Cari perintah… (mis. sesi, skill, izin)" data-en-ph="Search commands… (e.g. session, skill, permission)">
+    <p class="nores" id="rfc" aria-live="polite"></p>
     <dl class="ref">
       <dt><kbd>/</kbd></dt>
       <dd data-en="<strong>Opens the command list.</strong> Keep typing to filter, use ↑↓ or the mouse wheel to scroll, Tab to complete, Enter to run."><strong>Membuka daftar perintah.</strong> Lanjut mengetik untuk menyaring, ↑↓ atau scroll mouse untuk menggulir, Tab melengkapi, Enter menjalankan.</dd>
@@ -399,6 +420,9 @@ Lanjutkan  cakra -s ses_1c483f017618</pre></noscript>
   <div class="wrap">
     <h2 data-en="Bring the model you already pay for">Pakai model yang sudah kamu langgani</h2>
     <p class="lead" data-en="Anthropic is native. Everything else speaks the OpenAI-compatible API, so any new compatible service works through the Custom provider on day one.">Anthropic didukung native. Sisanya memakai API kompatibel OpenAI, jadi layanan baru yang kompatibel langsung bisa dipakai lewat provider Custom.</p>
+    <label class="sr-only" for="pf" data-en="Search providers">Cari provider</label>
+    <input class="filter" id="pf" type="search" autocomplete="off" placeholder="Cari provider… (mis. groq, lokal)" data-en-ph="Search providers… (e.g. groq, local)">
+    <p class="nores" id="pfc" aria-live="polite"></p>
     <div class="prov">
       <div><h3 data-en="Native">Native</h3><ul><li class="n">Anthropic</li></ul>
         <p data-en="Claude models, live model list.">Model Claude, daftar model live.</p></div>
@@ -546,6 +570,7 @@ function setLang(l) {
   document.documentElement.lang = l;
   $$("[data-en]").forEach((el) => { el.innerHTML = l === "en" ? el.dataset.en : el.dataset.id; });
   $$("[data-en-aria]").forEach((el) => { el.setAttribute("aria-label", l === "en" ? el.dataset.enAria : el.dataset.idAria); });
+  $$("[data-en-ph]").forEach((el) => { el.placeholder = l === "en" ? el.dataset.enPh : el.dataset.idPh; });
   document.title = TITLE[l];
   $('meta[name="description"]').content = DESC[l];
   $("#lang").textContent = l === "en" ? "ID" : "EN";
@@ -755,6 +780,39 @@ const spy = new IntersectionObserver((entries) => {
 }, { rootMargin: "-45% 0px -50% 0px" });
 links.forEach((a) => { const t = $(a.getAttribute("href")); if (t) spy.observe(t); });
 
+/* ---------------- interaktif: salin blok kode, filter, muncul saat scroll ---------------- */
+$$(".codeblock").forEach((cb) => {
+  const pre = $("pre", cb);
+  if (!pre || pre.getAttribute("aria-hidden")) return;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "cb-copy"; b.dataset.en = "Copy"; b.textContent = "Salin";
+  b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(pre.textContent.replace(/^\s*[$❯] /gm, "").trim()); } catch (_) {}
+    b.classList.add("ok"); b.textContent = lang === "en" ? "Copied" : "Disalin";
+    setTimeout(() => { b.classList.remove("ok"); b.textContent = lang === "en" ? "Copy" : "Salin"; }, 1300);
+  });
+  cb.appendChild(b);
+});
+function bindFilter(input, status, items, groups, noun) {
+  const total = items.length;
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase(); let n = 0;
+    items.forEach((it) => { const hit = !q || it.text.includes(q); it.show(hit); if (hit) n++; });
+    groups.forEach((g) => { g.el.hidden = !!q && !g.items().some((x) => !x.hidden); });
+    status.textContent = !q ? "" : n === 0 ? (lang === "en" ? `No ${noun.en} match "${q}".` : `Tidak ada ${noun.id} yang cocok dengan "${q}".`)
+      : (lang === "en" ? `${n} of ${total} ${noun.en}` : `${n} dari ${total} ${noun.id}`);
+  });
+}
+const provLi = $$(".prov li");
+bindFilter($("#pf"), $("#pfc"), provLi.map((li) => ({ text: li.textContent.toLowerCase(), show: (v) => { li.hidden = !v; } })),
+  $$(".prov > div").map((el) => ({ el, items: () => $$("li", el) })), { id: "provider", en: "providers" });
+bindFilter($("#rf"), $("#rfc"), $$(".ref dt").map((dt) => ({ text: (dt.textContent + " " + dt.nextElementSibling.textContent).toLowerCase(),
+  show: (v) => { dt.hidden = !v; dt.nextElementSibling.hidden = !v; } })), [], { id: "perintah", en: "commands" });
+if (!matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
+  const rv = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); rv.unobserve(e.target); } }), { threshold: 0.08 });
+  $$("section:not(.hero) .wrap > *").forEach((el) => { el.classList.add("rv"); rv.observe(el); });
+}
+
 /* ---------------- navbar pill: menu mobile + bayangan saat scroll ---------------- */
 const shell = $("#navshell"), pill = $("#pill"), mbtn = $("#menubtn");
 const closeMenu = () => { pill.removeAttribute("data-open"); mbtn.setAttribute("aria-expanded", "false"); };
@@ -774,6 +832,7 @@ $("#lang").addEventListener("click", () => setLang(lang === "id" ? "en" : "id"))
 // snapshot teks Indonesia SETELAH semua elemen dinamis (tab, peringatan) dibuat
 $$("[data-en]").forEach((el) => { el.dataset.id = el.innerHTML; });
 $$("[data-en-aria]").forEach((el) => { el.dataset.idAria = el.getAttribute("aria-label"); });
+$$("[data-en-ph]").forEach((el) => { el.dataset.idPh = el.placeholder; });
 setLang(lang);
 })();
 </script>
