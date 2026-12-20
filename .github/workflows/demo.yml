@@ -1,0 +1,88 @@
+name: Demo video
+
+# Merender video demo (MP4 + GIF + PNG) dengan scripts/cakra-demo.js.
+# Murni Node.js; hanya butuh ffmpeg, yang dipasang dari apt di runner.
+#
+# Jalankan manual: Actions -> Demo video -> Run workflow
+#   publish:      commit hasilnya ke site/assets/ lalu deploy ulang situs
+#   release_tag:  lampirkan hasilnya ke GitHub Release (mis. v0.1.0)
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Commit GIF/MP4/PNG ke site/assets/ dan deploy ulang situs"
+        type: boolean
+        default: false
+      release_tag:
+        description: "Lampirkan ke GitHub Release dengan tag ini (kosongkan untuk lewati)"
+        type: string
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - "scripts/cakra-demo.js"
+      - ".github/workflows/demo.yml"
+
+permissions:
+  contents: write # commit ke site/assets dan unggah ke Release
+  actions: write  # memicu workflow Website setelah commit
+
+concurrency:
+  group: demo
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pasang ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Render video
+        run: |
+          mkdir -p out
+          node scripts/cakra-demo.js --out out/cakra-demo.mp4
+          node scripts/cakra-demo.js --gif --out out/cakra-demo.gif
+          node scripts/cakra-demo.js --still out/cakra-demo.png
+          ls -lh out
+          ffprobe -v error -show_entries stream=codec_name,width,height,duration -of default=nw=1 out/cakra-demo.mp4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cakra-demo
+          path: out/*
+          retention-days: 30
+
+      - name: Lampirkan ke GitHub Release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ inputs.release_tag }}" out/* --clobber
+
+      - name: Commit ke site/assets dan deploy situs
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site/assets
+          cp out/cakra-demo.mp4 out/cakra-demo.gif out/cakra-demo.png site/assets/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/assets
+          if git diff --cached --quiet; then
+            echo "tidak ada perubahan"
+          else
+            git commit -m "demo: render ulang video [skip ci]"
+            git push
+          fi
+          # push dari GITHUB_TOKEN tidak memicu workflow lain, jadi picu deploy situs secara eksplisit
+          gh workflow run pages.yml
